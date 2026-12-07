@@ -10,6 +10,8 @@ import {
   resolveDetectedTuiAgentIds,
   KNOWN_TUI_AGENT_DETECTION_COMMANDS
 } from '../../../agent-launch/catalog/tui-agent-detection-commands'
+import { pickTuiAgent } from '../../../agent-launch/catalog/tui-agent-selection'
+import { orderAgentLaunchPickerAgents } from '../../../agent-launch/picker/agent-launch-picker-rows'
 
 describe('local CLI launch contracts', () => {
   it('discovers TraeX without adding a second Trae identity', () => {
@@ -21,6 +23,13 @@ describe('local CLI launch contracts', () => {
       ).filter((agent) => ['trae', 'doubao', 'dbcode'].includes(agent))
     ).toEqual(['doubao', 'dbcode', 'trae'])
   })
+  it.each(['doubao', 'dbcode'] as const)(
+    'keeps %s available when it is the only installed CLI',
+    (agent) => {
+      expect(pickTuiAgent(null, [agent])).toBe(agent)
+      expect(orderAgentLaunchPickerAgents(null, [agent])).toEqual([agent])
+    }
+  )
 
   it('keeps Doubao prompts out of its one-shot -p interface', () => {
     const plan = buildAgentStartupPlan({
