@@ -29,6 +29,7 @@ export type NativeChatStructuredComposerTransport = {
     attachments: readonly NativeChatComposerImageAttachment[],
     request?: StructuredAgentSessionSendRequest
   ) => boolean | 'queued' | Promise<boolean>
+  sendNewChat?: NativeChatStructuredComposerTransport['send']
   /** A send is out: Send stays disabled, and a send returns false, until it settles. */
   sendOut?: boolean
   /** Send is held for this reason, which the disabled button says. */

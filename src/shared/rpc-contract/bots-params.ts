@@ -17,6 +17,7 @@ import { withBotOfferAnswer } from '../bots/bot-offer-answers'
 import { type BotCancelledWait, withBotCancelledWait } from '../bots/bot-cancelled-waits'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
+import { SendBody } from './structured-agent-session/structured-agent-session-message-params'
 
 export * from './bots-lifecycle-params'
 
@@ -134,7 +135,8 @@ export const BotRoster = lazyZodSchema(() =>
 export const BotSessionStart = lazyZodSchema(() =>
   BotChat.extend({
     agent: z.enum(BOT_AGENTS).optional(),
-    newChatId: z.string().min(1).max(128).optional()
+    newChatId: z.string().min(1).max(128).optional(),
+    message: z.object({ clientMessageId: z.string().min(1), body: SendBody }).optional()
   })
 )
 

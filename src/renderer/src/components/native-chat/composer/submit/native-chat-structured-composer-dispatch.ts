@@ -13,6 +13,7 @@ import type { NativeChatStructuredComposerTransport } from './native-chat-struct
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
 import type { StructuredAgentSessionSendRequest } from '../../session/structured/delivery/structured-agent-session-send-slot'
 
+import type { NativeChatComposerSendIntent } from './native-chat-composer-send-intent'
 /** The prompt a structured send carries: image chips become `[Image #N]`, numbered by their
  *  attachment order in this message. */
 export function nativeChatStructuredPrompt(
@@ -41,7 +42,8 @@ export async function dispatchNativeChatStructuredComposerText(
   intent: Pick<
     StructuredAgentSessionSendRequest,
     'alternate' | 'prepareAttachments' | 'onSettled' | 'replyCustody' | 'targetSelection'
-  > = {},
+  > &
+    NativeChatComposerSendIntent = {},
   onPending?: () => void
 ): Promise<Omit<StructuredAgentSessionCommandOutcome, 'handled'> & { revealsTranscript: boolean }> {
   const prompt = nativeChatStructuredPrompt(draftText, attachments)
@@ -49,9 +51,10 @@ export async function dispatchNativeChatStructuredComposerText(
     agentSessionInteractionCommand('codex', prompt) !== null &&
     skills.some((skill) => prompt.trimEnd() === `/${skill.name}`)
   // A sent command releases the draft now, as a pending message does; a refusal hands it back.
-  const { handled, ...command } = pickedModeSkill
-    ? { handled: false, accepted: false, error: null }
-    : await transport.dispatchCommand(prompt, onPending)
+  const { handled, ...command } =
+    pickedModeSkill || intent.newChat
+      ? { handled: false, accepted: false, error: null }
+      : await transport.dispatchCommand(prompt, onPending)
   // Commands already reveal at keypress; messages reveal unless admitted as queued cards.
   if (handled) {
     return { ...command, revealsTranscript: false }
@@ -68,14 +71,21 @@ export async function dispatchNativeChatStructuredComposerText(
       revealsTranscript: false
     }
   }
-  const request = { ...(skills.length > 0 ? { skills } : {}), ...intent }
+  const { newChat, ...sendIntent } = intent
+  const request = { ...(skills.length > 0 ? { skills } : {}), ...sendIntent }
+  const send = newChat ? transport.sendNewChat : transport.send
+  if (!send) {
+    return { accepted: false, error: null, revealsTranscript: false }
+  }
   const admission =
-    Object.keys(request).length > 0
-      ? transport.send(prompt, attachments, request)
-      : transport.send(prompt, attachments)
+    Object.keys(request).length > 0 ? send(prompt, attachments, request) : send(prompt, attachments)
   if (admission instanceof Promise) {
     onPending?.()
   }
   const accepted = await admission
-  return { accepted: accepted !== false, error: null, revealsTranscript: accepted === true }
+  return {
+    accepted: accepted !== false,
+    error: null,
+    revealsTranscript: !newChat && accepted === true
+  }
 }

@@ -10,14 +10,33 @@ import { botShareAsker, emptyChatReusableBy } from './bot-share-chats'
 import { openBotShareNewChat } from './bot-share-new-chats'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import { teammateTabListKey } from './teammate-rules'
+import type { BotSessionStartParams } from '../../../shared/rpc-contract/bots-params'
 
 export async function startBotShareSession(
   runtime: OrcaRuntimeService,
   bot: Bot,
   scope: BotShareCallerScope,
   /** Their device's id for this new chat: one chat per id, whether it comes live or held. */
-  newChatId?: string
+  newChatId?: string,
+  message?: BotSessionStartParams['message']
 ): Promise<string> {
+  if (message) {
+    const viewer = scope.viewedBy
+    return await startBotSession(runtime, bot, {
+      actsFor: {
+        actsFor:
+          viewer === 'owner'
+            ? [...OWNER_ACTS_FOR]
+            : [botShareAsker(bot, viewer ? { ...scope, ...viewer } : scope)],
+        ...(scope.viewsOwnerList
+          ? { listHolder: 'owner' as const }
+          : viewer
+            ? { listHolder: teammateTabListKey(scope) }
+            : {})
+      },
+      message: { ...message, text: '' }
+    })
+  }
   if (!newChatId) {
     return await startNewBotShareSession(runtime, bot, scope)
   }

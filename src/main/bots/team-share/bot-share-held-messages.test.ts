@@ -192,6 +192,19 @@ describe('a held message on the host', () => {
         { type: 'image-ref', path: '/attachments/shot.png' }
       ]
     })
+    const restored = deps()
+    restored.call = async (device, method, params) => {
+      if (method === 'bots.session.start') {
+        return { sessionId: 'chat-1' }
+      }
+      return deps().call(device, method, params)
+    }
+    calls = []
+    expect(
+      await deliverBotShareHeldMessage(restored, await delivery(message({ attachments })))
+    ).toEqual({ outcome: 'accepted' })
+    expect(calls.map((call) => call.method)).toEqual(['agentSession.item'])
+    expect(sends()).toEqual([])
   })
 
   it('refuses one another key signed, or one sealed to another host', async () => {

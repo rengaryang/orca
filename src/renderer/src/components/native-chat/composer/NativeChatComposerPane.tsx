@@ -11,7 +11,7 @@ import { useNativeChatComposerRecall } from '../drafts/use-native-chat-composer-
 import { useNativeChatLaunchDraftAdoption } from '../drafts/use-native-chat-launch-draft-adoption'
 import { useNativeChatComposerMentions } from '../native-chat-composer-room'
 import { NativeChatComposerRoomProvider } from '../NativeChatComposerRoomProvider'
-import { NativeChatComposerDetails } from './controls/NativeChatComposerDetails'
+import { NativeChatComposerDetails as Details } from './controls/NativeChatComposerDetails'
 import { NativeChatComposerField } from './editor/NativeChatComposerField'
 import { useNativeChatComposerAttachments } from '../attachments/chips/use-native-chat-composer-attachments'
 import { nativeChatComposerSendState } from './submit/native-chat-composer-send-state'
@@ -32,6 +32,7 @@ import { useNativeChatComposerAppMenuSelection } from './focus/use-native-chat-c
 import { useNativeChatComposerSubmit } from './submit/use-native-chat-composer-submit'
 import { useNativeChatComposerCommandPicker } from './pickers/use-native-chat-composer-command-picker'
 import type * as C from './native-chat-composer-types'
+import { nativeChatComposerAvailability } from './submit/native-chat-composer-availability'
 
 type ComposerHandle = C.NativeChatComposerHandle
 
@@ -108,12 +109,11 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     )
 
     // Why inputOwnedByCard: the hidden field can still hold keyboard focus for a frame.
-    const [hasPty, disabled] = structuredTransport
-      ? [true, !canSend || unavailableHint !== undefined]
-      : [targetPtyId !== null, targetPtyId === null || !canSend || inputOwnedByCard]
-    const attachDisabled =
-      disabled ||
-      (structuredTransport?.runtime === 'remote' && structuredTransport.sessionPending === true)
+    const [hasPty, disabled, attachDisabled] = nativeChatComposerAvailability(
+      structuredTransport,
+      targetPtyId,
+      [canSend, unavailableHint, inputOwnedByCard]
+    )
 
     const { picker, orcaCommands, sideChat, sideChatOpening, sideChatSent } =
       useNativeChatComposerCommandPicker({
@@ -363,8 +363,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     })
 
     const workspace = { terminalTabId, structuredTransport, isWorking }
-    const workspaceFooter =
-      editSession || launchPrompt ? undefined : <NativeChatComposerDetails {...workspace} />
+    const workspaceFooter = editSession || launchPrompt ? undefined : <Details {...workspace} />
     return (
       <div ref={root} data-native-chat-composer-scope={draftScopeKey}>
         <NativeChatComposerRoomProvider mentions={mentions}>
@@ -404,6 +403,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             onRemoveImageAttachment={attachments.removeImageAttachment}
             onAttach={fileDrops.pickAttachments}
             onSend={send}
+            onNewChatSend={submission.newChatSend}
             steerPreview={steerChord.preview}
             onSteerPreview={steerChord.runPreview}
             onStop={interrupt}

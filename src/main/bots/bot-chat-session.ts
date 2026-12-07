@@ -277,7 +277,7 @@ export async function startBotSession(
       ? {
           firstMessage: {
             clientMessageId: input.message.clientMessageId,
-            body: botMessageBody(input.message.text, input.message.run)
+            body: input.message.body ?? botMessageBody(input.message.text, input.message.run)
           }
         }
       : {}),

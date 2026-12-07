@@ -181,7 +181,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     transportEnabled: provisionalLaunch.transportEnabled
   })
   const transport = useNativeChatStructuredComposerTransport({
-    props: activeProps,
+    props: { ...activeProps, bot: chatBot },
     controller,
     forks,
     sendThroughLaunch: provisionalLaunch.sendThroughLaunch,

@@ -2,10 +2,16 @@
 import type { BotConversationActsFor } from '../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
 import type { InProcessCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
 import type { BotRunFields } from './bot-run-message-body'
+import type { StructuredAgentSessionFirstMessage } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 
 export type BotSessionStart = {
   sessionId?: string
-  message?: { text: string; clientMessageId: string; run?: BotRunFields }
+  message?: {
+    text: string
+    clientMessageId: string
+    run?: BotRunFields
+    body?: StructuredAgentSessionFirstMessage['body']
+  }
   /** Background work that cancels instead of installing the host once it is shutting down. */
   refuseDuringShutdown?: true
 } & (

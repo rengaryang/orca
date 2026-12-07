@@ -31,6 +31,7 @@ import {
   writeNativeChatComposerText,
   type NativeChatComposerInput
 } from '../editor/native-chat-composer-input'
+import { useNativeChatNewChatSend } from './use-native-chat-new-chat-send'
 
 import {
   admitNativeChatPastedText,
@@ -71,6 +72,7 @@ export function useNativeChatComposerSubmit(args: {
   send: (intent?: NativeChatComposerSendIntent) => void
   goalMode: NativeChatComposerGoalMode
   messageDelivery: boolean
+  newChatSend: (() => void) | undefined
 } {
   const { caret, disabled, draft, draftScopeKey, imageAttachments, sendPty, sendStructured } = args
   const held = args.held === true
@@ -210,6 +212,12 @@ export function useNativeChatComposerSubmit(args: {
 
   const send = useCallback(
     (intent?: NativeChatComposerSendIntent) => {
+      if (intent?.newChat) {
+        if (!disabled && !held && !nativeChatImagesHoldSend(imageAttachments)) {
+          void sendStructured(draft, imageAttachments, intent)
+        }
+        return
+      }
       // Before goal mode too: a navigation command must never become an objective.
       if (orcaCommands?.consume(draft)) {
         return
@@ -290,5 +298,6 @@ export function useNativeChatComposerSubmit(args: {
         structuredTransport.mcpPanel !== undefined
       )
     )
-  return { send, goalMode, messageDelivery }
+  const newChatSend = useNativeChatNewChatSend(structuredTransport, send, held || disabled)
+  return { send, goalMode, messageDelivery, newChatSend }
 }

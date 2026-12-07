@@ -283,6 +283,17 @@ export class SharedBotHostStore {
     this.write([...this.entries.filter((other) => other.shareId !== entry.shareId), entry])
   }
 
+  async putDurably(entry: SharedBotHostEntry): Promise<void> {
+    if (this.hasUnread(entry.shareId)) {
+      throw new Error('shared_agent_store_unreadable')
+    }
+    this.removed.delete(entry.environmentId)
+    await this.write(
+      [...this.entries.filter((other) => other.shareId !== entry.shareId), entry],
+      true
+    )
+  }
+
   /** Keeps the host's status answer with its share; written only when it changed. */
   keepStatus(environmentId: string, status: SharedBotKeptStatus): void {
     const entry = this.entries.find((other) => other.environmentId === environmentId)
@@ -341,11 +352,11 @@ export class SharedBotHostStore {
     return this.writes
   }
 
-  private write(entries: SharedBotHostEntry[]): void {
+  private write(entries: SharedBotHostEntry[], durable = false): Promise<void> {
     // Memory follows only what the file keeps: an unsaved entry would pair with keys nothing keeps.
     if (this.unreadable) {
       console.warn('[shared-agents] not saving shared agents over a file this Orca cannot read')
-      return
+      return Promise.resolve()
     }
     this.entries = entries
     const declined = [...this.declinedAt.values(), ...this.kept.declined]
@@ -354,11 +365,12 @@ export class SharedBotHostStore {
       null,
       2
     )
-    this.writes = this.writes
-      .then(() => writeSecureFileAsync(this.path, contents))
-      .then(
-        () => undefined,
-        (error: unknown) => console.warn('[shared-agents] could not save shared agents', error)
-      )
+    const written = this.writes.then(async () => {
+      await writeSecureFileAsync(this.path, contents, { durable })
+    })
+    this.writes = written.catch((error: unknown) =>
+      console.warn('[shared-agents] could not save shared agents', error)
+    )
+    return written
   }
 }

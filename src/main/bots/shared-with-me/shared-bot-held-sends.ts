@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
   isSharedBotNewChatId,
-  newSharedBotChatId,
   SHARED_HOSTS_HOLD_WHILE_AWAY,
   type SharedBotHeldState,
   type SharedBotHeldView
@@ -39,6 +38,7 @@ import {
 } from './shared-bot-held-uploads'
 import type { SharedBotsCloud } from './shared-bots-cloud'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { startHeldBotSessionOnce } from './shared-bot-held-session-start'
 
 // A new chat started live under the id its held messages name, and the session the host gave it.
 const NewChatParams = lazyZodSchema(() => z.looseObject({ newChatId: z.string() }))
@@ -61,6 +61,7 @@ export { sharedBotHeldChat } from '../../../shared/bots/shared-bot-held-routing'
 export class SharedBotHeldSends {
   private states = new Map<string, SharedBotHeldState>()
   private readonly uploads = new SharedBotHeldUploads()
+  private readonly starts = new Map<string, Promise<RuntimeRpcResponse<unknown>>>()
   // Cloud reads begun this run, and how many had begun when each message held this run was taken.
   private reads = 0
   private readonly heldAtRead = new Map<string, number>()
@@ -163,12 +164,12 @@ export class SharedBotHeldSends {
    * whose next message will be held (kept here to be sealed into it), or a new chat started while
    * the host is away (a placeholder until its first held message starts it there). Null otherwise.
    */
-  answerHere(
+  async answerHere(
     entry: SharedBotHostEntry,
     link: SharedBotLink,
     method: string,
     params: unknown
-  ): RuntimeRpcResponse<unknown> | null {
+  ): Promise<RuntimeRpcResponse<unknown> | null> {
     if (method === 'bots.session.start') {
       // A start naming a placeholder is its swap to the real chat: only the host answers it, so a
       // link that dropped meanwhile leaves that placeholder in place rather than minting another.
@@ -176,12 +177,9 @@ export class SharedBotHeldSends {
         link !== 'live' &&
         entry.hostKey &&
         !NewChatParams.safeParse(params).success
-        ? {
-            id: method,
-            ok: true,
-            result: { sessionId: newSharedBotChatId(randomUUID()) },
-            _meta: { runtimeId: entry.environmentId }
-          }
+        ? startHeldBotSessionOnce(this.starts, this.deps.store, entry, params, (send) =>
+            this.send(entry, link, send)
+          )
         : null
     }
     const sessionId = sessionIdOf(params)
@@ -281,7 +279,7 @@ export class SharedBotHeldSends {
     }
     if (result.kind === 'held') {
       const current = this.deps.store.get(entry.shareId) ?? entry
-      this.deps.store.put({
+      await this.deps.store.putDurably({
         ...current,
         held: [
           ...current.held.filter((held) => held.clientMessageId !== replaces),

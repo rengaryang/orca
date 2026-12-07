@@ -2,7 +2,7 @@ import { openNativeChatAccountUsageModal } from '@/components/native-chat/usage/
 import { useNativeChatMcpTray } from '@/components/native-chat/mcp/use-native-chat-mcp-tray'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { AGENT_SESSION_MCP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
-import { useMemo, type Dispatch, type SetStateAction } from 'react'
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { dispatchStructuredAgentSessionComposerCommand } from '../../../../../../shared/agent-session/view/structured-agent-session-composer'
 import { localizeStructuredComposerOutcome } from '@/components/native-chat/composer/submit/structured-composer-command-error-text'
 import {
@@ -23,6 +23,11 @@ import type { Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStore } from '@/store'
 import { nativeChatShowsPromptSuggestions } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { isBotAgent, type Bot } from '../../../../../../shared/bot-types'
+import {
+  nativeChatBotNewChatSend,
+  nativeChatBotOffersNewChatSend
+} from './native-chat-bot-new-chat-send'
 
 function nativeChatSessionAttachmentNotReadyNotice(
   agent: AgentType,
@@ -88,7 +93,7 @@ export function useNativeChatStructuredComposerTransport(args: {
   props: Pick<
     NativeChatStructuredViewProps,
     'agent' | 'sessionId' | 'tabId' | 'target' | 'isVisible'
-  >
+  > & { bot?: Bot | null }
   controller: ReturnType<typeof useStructuredAgentSession>
   /** The session's fork, run by `/fork` and `/btw`. */
   forks: NativeChatPaneForks
@@ -136,6 +141,14 @@ export function useNativeChatStructuredComposerTransport(args: {
   const showsPromptSuggestions = useAppStore((state) =>
     nativeChatShowsPromptSuggestions(state.settings)
   )
+  const [newChatPending, setNewChatPending] = useState(false)
+  const sendNewChat = useMemo(
+    () =>
+      props.bot && isBotAgent(props.agent)
+        ? nativeChatBotNewChatSend(props.bot, worktreeId, props.agent, setNewChatPending)
+        : undefined,
+    [props.bot, worktreeId, props.agent]
+  )
   return useMemo((): NativeChatStructuredComposerTransport => {
     const threadGoal = controller.threadGoal
     const mcpPanel = managesMcp
@@ -165,6 +178,10 @@ export function useNativeChatStructuredComposerTransport(args: {
       fork: nativeChatForkCommand({ fork, sideChat }, controller.isWorking, props.agent),
       capturePresentation: controller.capturePresentation,
       ...(sideChat ? { sideChat } : {}),
+      ...(nativeChatBotOffersNewChatSend(props.bot, props.agent, controller.isWorking) &&
+      sendNewChat
+        ? { sendNewChat }
+        : {}),
       send: (text, attachments, ...request) => {
         if (sendBlockedReason !== null) {
           return false
@@ -221,7 +238,7 @@ export function useNativeChatStructuredComposerTransport(args: {
             }
           }
         : {}),
-      sendOut: controller.sendOut,
+      sendOut: controller.sendOut || newChatPending,
       sendFollowUp: controller.sendFollowUp,
       steerInterrupts: controller.queuedMessages.steerInterrupts === true,
       ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),
@@ -255,6 +272,9 @@ export function useNativeChatStructuredComposerTransport(args: {
     }
   }, [
     acceptsImages,
+    props.bot,
+    newChatPending,
+    sendNewChat,
     controller,
     managesMcp,
     mcpTray,

@@ -22656,7 +22656,8 @@
         "codeLanguageSearch": "Language",
         "codeLanguageNone": "No language found",
         "codeLanguagePlain": "Plain text",
-        "codeLanguagePick": "Code block language"
+        "codeLanguagePick": "Code block language",
+        "newChatSend": "New chat & send"
       },
       "tool": {
         "exitCode": "exit {{value0}}",

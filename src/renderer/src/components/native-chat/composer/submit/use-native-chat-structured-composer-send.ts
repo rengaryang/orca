@@ -12,11 +12,7 @@ import {
   captureNativeChatStagedInput
 } from '../../drafts/native-chat-draft-attachment-staging'
 import { mayHoldAgentReferences } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
-import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import { MAX_SKILL_REFS } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
-import { SkillRefLimitError } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import {
   promptHasInteractionModeSkill,
   promptSkillRefs
@@ -35,8 +31,6 @@ import type { NativeChatComposerSendIntent } from './native-chat-composer-send-i
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
 import { nativeChatAttachImagesAgainReason } from '../../attachments/chips/native-chat-image-reattach'
-import { nativeChatNoticeFromError } from '../controls/native-chat-composer-notice'
-import { agentSessionWriteNoticeText } from '../../messages/notices/agent-session-write-notice-text'
 import { translate } from '@/i18n/i18n'
 import {
   captureNativeChatComposerSubmission,
@@ -52,6 +46,8 @@ import {
   admitNativeChatPastedText,
   projectNativeChatPastedText
 } from '../../paste/native-chat-composer-pasted-text-references'
+import { nativeChatNewChatSendHeld } from './use-native-chat-new-chat-send'
+import { nativeChatStructuredSendError } from './native-chat-structured-send-error'
 
 export type UseNativeChatStructuredComposerSendArgs = {
   agent: AgentType
@@ -87,6 +83,12 @@ export function useNativeChatStructuredComposerSend({
   return useCallback<NativeChatStructuredComposerSend>(
     async (text, attachments = imageAttachments, intent): Promise<boolean> => {
       // Picked commands must also wait for pending attachments to acquire paths.
+      if (
+        intent?.newChat &&
+        nativeChatNewChatSendHeld(structuredTransport, text, attachments.length)
+      ) {
+        return false
+      }
       if (!structuredTransport || attachments.some((attachment) => attachment.pending)) {
         return false
       }
@@ -99,6 +101,7 @@ export function useNativeChatStructuredComposerSend({
       const pickedModeSkill = promptHasInteractionModeSkill(agent, text, submitted.document)
       const classification = classifySend(text)
       const hostCommand =
+        !intent?.newChat &&
         !pickedModeSkill &&
         isStructuredAgentSessionHostCommand(
           text,
@@ -277,24 +280,12 @@ export function useNativeChatStructuredComposerSend({
           if (hostCommand && !isCurrent()) {
             return false
           }
-          const notice = nativeChatNoticeFromError(
-            error,
-            error instanceof SkillRefLimitError
-              ? translate(
-                  'components.native-chat.composer.tooManySkills',
-                  'Your message was not sent to {{agent}}. Keep at most {{limit}} selected skill files and try again.',
-                  {
-                    agent: isTuiAgent(agent) ? getAgentLabel(agent) : formatAgentTypeLabel(agent),
-                    limit: MAX_SKILL_REFS
-                  }
-                )
-              : agentSessionWriteNoticeText([hostCommand ? 'notDoneCommand' : 'notDoneSend'])
-          )
+          const notice = nativeChatStructuredSendError(error, agent, hostCommand)
           structuredTransport.onError(notice.text, { errorText: notice.errorText })
           return false
         })
         .finally(() => {
-          if (!transferred) {
+          if (!transferred || intent?.newChat) {
             stagedInput?.release()
           }
           finishNativeChatComposerSubmission(draftScopeKey, submission)

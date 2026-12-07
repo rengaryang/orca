@@ -56,6 +56,7 @@ export type NativeChatComposerActionsProps = {
   onDictationHoldStart: () => void
   onDictationHoldEnd: () => void
   onSend: () => void
+  onNewChatSend?: () => void
   /** Cmd/Ctrl is held: Send names, and a click runs, what Cmd/Ctrl+Enter would do. */
   steerPreview?: NativeChatSteerChordPreview | null
   /** Sending into the running turn cancels it first: mid-turn steer previews read Interrupt & send. */
@@ -98,6 +99,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   onDictationHoldStart,
   onDictationHoldEnd,
   onSend,
+  onNewChatSend,
   steerPreview = null,
   steerInterrupts = false,
   onSteerPreview,
@@ -307,6 +309,29 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
             content: (
               <Button type="button" variant="ghost" size="sm" onClick={editSession.cancel}>
                 {t('common.cancel', 'Cancel')}
+              </Button>
+            )
+          }
+        ]
+      : []),
+    ...(isWorking && !editSession && onNewChatSend
+      ? [
+          {
+            id: 'new-chat-send',
+            content: (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={sendDisabled || !hasDraft || sendPending}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  if (event.detail <= 1) {
+                    onNewChatSend()
+                  }
+                }}
+              >
+                {t('components.native-chat.composer.newChatSend', 'New chat & send')}
               </Button>
             )
           }
