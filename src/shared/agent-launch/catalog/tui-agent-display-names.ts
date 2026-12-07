@@ -10,6 +10,8 @@ export const TUI_AGENT_DISPLAY_NAMES: Record<TuiAgent, string> = {
   devin: 'Devin',
   ante: 'Ante',
   trae: 'Trae',
+  doubao: 'Doubao',
+  dbcode: 'DBCode',
   muse: 'Muse',
   dsh: 'DeepSeek Harness',
   reasonix: 'Reasonix',

@@ -16,6 +16,11 @@ import { GROK_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-o
 import { MUSE_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-muse'
 import { OMP_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-omp'
 import { PI_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-pi'
+import {
+  DOUBAO_LAUNCH_OPTION_CATALOG,
+  TRAE_LAUNCH_OPTION_CATALOG,
+  DBCODE_LAUNCH_OPTION_CATALOG
+} from './catalog-providers/agent-session-option-catalog-local-cli'
 import type {
   AgentSessionOptionCatalog,
   AgentSessionOptionCatalogMap,
@@ -29,6 +34,9 @@ const CATALOGS: AgentSessionOptionCatalogMap = {
   claude: CLAUDE_SESSION_OPTION_CATALOG,
   codebuddy: CODEBUDDY_SESSION_OPTION_CATALOG,
   codex: CODEX_SESSION_OPTION_CATALOG,
+  doubao: DOUBAO_LAUNCH_OPTION_CATALOG,
+  trae: TRAE_LAUNCH_OPTION_CATALOG,
+  dbcode: DBCODE_LAUNCH_OPTION_CATALOG,
   gemini: GEMINI_SESSION_OPTION_CATALOG,
   cursor: CURSOR_SESSION_OPTION_CATALOG,
   grok: GROK_SESSION_OPTION_CATALOG,

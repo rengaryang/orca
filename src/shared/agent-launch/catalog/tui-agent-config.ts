@@ -79,13 +79,11 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
     // Why: `ante --prompt` is headless (runs once and exits), so launch the bare TUI and inject after startup.
     promptInjectionMode: 'stdin-after-start'
   },
-  trae: {
-    // Use TRAE CN’s unique traecli alias; unrelated bytedance/trae-agent also installs trae-cli.
-    detectCmd: 'traecli',
-    promptInjectionMode: 'argv',
-    // Cobra’s -- stops subcommands and flags from consuming prompt text such as help/config/-….
-    argvPromptSeparator: '--'
-  },
+  doubao: { detectCmd: 'doubao', promptInjectionMode: 'stdin-after-start' },
+  dbcode: { detectCmd: 'dbcode', promptInjectionMode: 'flag-prompt' },
+  // Preserve trae preferences; traex is the same CLI under its native executable name.
+  // prettier-ignore
+  trae: { detectCmd: 'traecli', detectCmdAliases: ['traex'], promptInjectionMode: 'argv', argvPromptSeparator: '--' },
   opencode: {
     detectCmd: 'opencode',
     promptInjectionMode: 'flag-prompt',

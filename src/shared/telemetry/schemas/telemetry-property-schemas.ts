@@ -53,6 +53,8 @@ export const AGENT_KIND_VALUES = [
   'ante',
   'jcode',
   'trae',
+  'doubao',
+  'dbcode',
   'muse',
   'dsh',
   'reasonix',
