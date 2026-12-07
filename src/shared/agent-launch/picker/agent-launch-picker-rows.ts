@@ -22,6 +22,7 @@ export type HostChatAnswer =
   /** The installed CLI on the host is older than chat requires. */
   | 'too-old'
   | 'no-chats'
+  | 'provider-contract'
 export type ChatProgramObservation = AgentSessionChatProgram | 'unlearned'
 const chatProgramOffered = (program: ChatProgramObservation) =>
   program === 'available' || program === 'installable'
@@ -36,7 +37,7 @@ export function orderAgentLaunchPickerAgents(
   disabled?: Iterable<unknown> | null
 ): TuiAgent[] {
   const enabled = filterEnabledTuiAgents(detected, disabled)
-  const ordered = TUI_AGENT_AUTO_PICK_ORDER.filter((agent) => enabled.includes(agent))
+  const ordered: TuiAgent[] = TUI_AGENT_AUTO_PICK_ORDER.filter((agent) => enabled.includes(agent))
   return defaultAgent && defaultAgent !== 'blank' && ordered.includes(defaultAgent)
     ? [defaultAgent, ...ordered.filter((agent) => agent !== defaultAgent)]
     : ordered
@@ -51,6 +52,7 @@ export type ChatUnavailableReason =
   | 'not-on-host'
   | 'windows'
   | 'too-old'
+  | 'provider-contract'
 
 export type NewTabAgentMenuRow =
   /** `setup`: the agent isn't installed there, so its chat opens with an offer to install it. */

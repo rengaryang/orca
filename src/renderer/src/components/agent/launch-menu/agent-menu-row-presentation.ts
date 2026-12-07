@@ -39,6 +39,11 @@ export function chatUnavailableLabel(
         'auto.components.tab.bar.QuickLaunchButton.chatUpdateRequired',
         'Update CLI for chat'
       )
+    case 'provider-contract':
+      return t(
+        'components.agentLaunch.chatProviderContractUnavailable',
+        'Provider chat contract not verified'
+      )
   }
 }
 
