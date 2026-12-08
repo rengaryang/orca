@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto')
-const { existsSync, lstatSync, readFileSync, readdirSync } = require('node:fs')
+const { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } = require('node:fs')
 const { basename, join, relative, sep } = require('node:path')
 const {
   ORCAD_MOBILE_WEB_MANIFEST,
@@ -193,9 +193,30 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
 }
 
 /** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+function verifyPackagedOrcadTemplate(
+  resourcesDir,
+  targets = ORCAD_TEMPLATE_TARGETS,
+  trustedManifestBytes
+) {
   const templateDir = join(resourcesDir, 'orcad-template')
-  const manifest = requireRecord(readManifest(templateDir), 'manifest')
+  const root = lstatSync(templateDir)
+  if (!root.isDirectory() || root.isSymbolicLink()) {
+    throw new Error('[verify-packaged-orcad-template] template root must be a real directory')
+  }
+  if (realpathSync(templateDir) !== join(realpathSync(resourcesDir), 'orcad-template')) {
+    throw new Error('[verify-packaged-orcad-template] template root escaped app resources')
+  }
+  let manifest
+  if (trustedManifestBytes !== undefined) {
+    const path = join(templateDir, ORCAD_TEMPLATE_MANIFEST_FILENAME)
+    requireRegularFile(path, 'template manifest')
+    if (!readFileSync(path).equals(trustedManifestBytes)) {
+      throw new Error('[verify-packaged-orcad-template] template manifest changed during signing')
+    }
+    manifest = requireRecord(JSON.parse(trustedManifestBytes.toString('utf8')), 'manifest')
+  } else {
+    manifest = requireRecord(readManifest(templateDir), 'manifest')
+  }
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {
     throw new Error(
       `[verify-packaged-orcad-template] manifest schemaVersion must be ${TEMPLATE_SCHEMA_VERSION}, 4, 5, or 6`
