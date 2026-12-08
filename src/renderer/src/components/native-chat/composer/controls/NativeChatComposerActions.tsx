@@ -284,7 +284,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
-    ...(newChat && (newChat.capability === 'supported' || newChat.pending)
+    ...(newChat
       ? [
           {
             id: 'new-chat-send',

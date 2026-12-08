@@ -19,7 +19,7 @@ export function NativeChatNewChatSendButton({
       type="button"
       variant="secondary"
       size="sm"
-      disabled={disabled}
+      disabled={disabled || control.capability !== 'supported'}
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         if (event.detail <= 1) {

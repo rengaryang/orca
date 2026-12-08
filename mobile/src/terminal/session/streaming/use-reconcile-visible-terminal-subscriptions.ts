@@ -4,7 +4,8 @@ import * as sub from './mobile-terminal-stream-subscribe'
 export function useReconcileVisibleTerminalSubscriptions(s: MobileSessionTabSwitchingModel): void {
   const { connState, terminalResume, unsubscribeTerminal, subscribeToTerminal } = s
   const visibleKey = s.visibleTerminalHandles.join('\0')
-  const [connSeenRef, routeSeenRef] = [useRef(connState), useRef(s.routeShownRef.current)]
+  const connSeenRef = useRef(connState)
+  const routeSeenRef = useRef(s.routeShownRef.current)
   useEffect(
     () => sub.applyPendingRouteOpen(s, subscribeToTerminal),
     [s.openIntentRequest, subscribeToTerminal]

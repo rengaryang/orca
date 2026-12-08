@@ -31,7 +31,13 @@ const transport: NativeChatStructuredComposerTransport = {
   sessionId: 'seeded-desktop-bot'
 }
 
-function Surface({ accepted = false }: { accepted?: boolean }) {
+function Surface({
+  accepted = false,
+  capability = 'supported'
+}: {
+  accepted?: boolean
+  capability?: 'supported' | 'unsupported'
+}) {
   return (
     <div className="native-chat-appearance bg-background text-chat-foreground p-4 space-y-3">
       <h2 className="text-sm font-medium">
@@ -45,7 +51,7 @@ function Surface({ accepted = false }: { accepted?: boolean }) {
         targetPtyId={null}
         agent="pi"
         isWorking={false}
-        structuredTransport={transport}
+        structuredTransport={{ ...transport, newChat: { ...transport.newChat!, capability } }}
       />
     </div>
   )
@@ -106,4 +112,22 @@ export const narrowAcceptedSidechat = defineFixture({
   setup,
   render: () => <Surface accepted />,
   interact: discover
+})
+
+export const legacyRemoteHome = defineFixture({
+  width: 640,
+  setup,
+  render: () => <Surface capability="unsupported" />,
+  interact: async (frame) => {
+    await paint()
+    const button = [...frame.querySelectorAll<HTMLButtonElement>('button')].find(
+      (entry) => entry.textContent === 'New chat & send' && !entry.closest('[inert]')
+    )
+    if (!button || !button.disabled || button.getBoundingClientRect().width === 0) {
+      throw new Error('Legacy remote New chat must remain discoverable and fail closed')
+    }
+    if (!frame.textContent?.includes('Update or reconnect the host.')) {
+      throw new Error('Legacy remote must explain the required host upgrade')
+    }
+  }
 })
