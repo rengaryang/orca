@@ -7,10 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
 import { OWNER_ACTS_FOR, type BotRequestAsker } from '../../../../shared/bots/bot-acts-for'
 import { BotChats } from '../../../../shared/rpc-contract/bots-params'
-import {
-  AttachmentReadParams,
-  AttachmentUploadStartParams
-} from '../../../../shared/rpc-contract/structured-agent-session/agent-session-attachment-params'
+import { AttachmentReadParams } from '../../../../shared/rpc-contract/structured-agent-session/agent-session-attachment-params'
 import { emptyChatReusableBy } from '../../../bots/team-share/bot-share-chats'
 import {
   HistoryParams,
@@ -25,7 +22,6 @@ import type { BotShareCallerScope } from '../callers/rpc-caller-scope'
 import {
   BOT_SHARE_SCOPED_METHODS,
   SHARE_BY_ATTACHMENT,
-  SHARE_BY_ATTACHMENT_UPLOAD,
   SHARE_BY_BOT,
   SHARE_BY_BOT_FOLDER,
   SHARE_BY_ENVELOPE_SESSION,
@@ -56,6 +52,8 @@ import type { BotItemRecord } from '../../../bots/bot-items-schema'
 import { BOT_ITEMS_METHODS } from '../methods/bots-items'
 import { BOT_ITEMS_OWNER_METHODS } from '../methods/bots-items-owner-methods'
 import { botPeoplePicker } from '../../../../shared/bots/bot-chat-people'
+import { STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS } from '../methods/structured-sessions/attachments/structured-agent-session-attachments'
+import { STRUCTURED_AGENT_SESSION_RENDERER_CLIENT_CAPABILITIES } from '../../../../shared/agent-session/capabilities/structured-agent-session-renderer-client-capabilities'
 
 const SHARED = { id: 'bot-shared', folderWorkspaceId: 'home-shared' }
 const OTHER = { id: 'bot-other', folderWorkspaceId: 'home-other' }
@@ -112,6 +110,9 @@ let directory: string
 let db: OrchestrationDb
 let dispatcher: RpcDispatcher
 let runtime: OrcaRuntimeService
+const uploadStartMethod = STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS.find(
+  (method) => method.name === 'agentSessionAttachment.uploadStart'
+)!
 let homes: { shared: string; other: string }
 
 beforeEach(() => {
@@ -121,6 +122,10 @@ beforeEach(() => {
   vi.spyOn(runtime, 'getOrchestrationDb').mockReturnValue(db)
   // The guard opens the chat host first; this one is already installed below.
   vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockRejectedValue(new Error('installed'))
+  setAgentSessionAttachmentStore(
+    new AgentSessionAttachmentStore(join(directory, 'attachments'), { hasSession: () => true }),
+    async () => {}
+  )
   const linkedBot = (bot: typeof SHARED): Bot =>
     makeTestBot({
       ...bot,
@@ -236,13 +241,7 @@ beforeEach(() => {
         params: BotChats,
         handler: ran
       }),
-      defineMethod({
-        name: 'agentSessionAttachment.uploadStart',
-        permission: 'workspace',
-        share: SHARE_BY_ATTACHMENT_UPLOAD,
-        params: AttachmentUploadStartParams,
-        handler: ran
-      }),
+      uploadStartMethod,
       defineMethod({
         name: 'agentSessionAttachment.read',
         permission: 'workspace',
@@ -331,7 +330,12 @@ const MODEL_PICKER_METHODS = new Set([
 async function call(method: string, params: unknown) {
   return await dispatcher.dispatch(
     { id: 'r1', authToken: '', method, params },
-    { callerScope: SCOPE, pairedDeviceId: 'share-device', clientKind: 'runtime' }
+    {
+      callerScope: SCOPE,
+      pairedDeviceId: 'share-device',
+      clientKind: 'runtime',
+      clientCapabilities: [...STRUCTURED_AGENT_SESSION_RENDERER_CLIENT_CAPABILITIES]
+    }
   )
 }
 
@@ -663,6 +667,26 @@ describe('the share guard', () => {
       })
     expect(errorCode(await upload(SHARED.id))).toBeNull()
     expect(errorCode(await upload(OTHER.id))).toBe('not_found')
+  })
+
+  it('admits a pre-create upload through a real runtime client capability handshake', async () => {
+    const messageStart = {
+      sessionId: 'new-runtime-chat',
+      clientOperationId: '1796698800000-fedcba9876543210fedcba9876543210'
+    }
+    const response = await call('agentSessionAttachment.uploadStart', {
+      sessionId: messageStart.sessionId,
+      botMessageOwner: {
+        botId: SHARED.id,
+        clientMessageId: 'runtime-first-message',
+        messageStart
+      },
+      name: 'runtime-image.png',
+      byteLength: 1
+    })
+
+    expect(errorCode(response)).toBeNull()
+    expect(response).toMatchObject({ ok: true, result: { uploadId: expect.any(String) } })
   })
 
   // A stored file's upload id is claimed by the chats whose messages carry it (the journal's claims).
