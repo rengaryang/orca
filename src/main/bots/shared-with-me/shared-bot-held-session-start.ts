@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { z } from 'zod'
+import { z } from 'zod'
 import {
   BotSessionStartMessage,
   BotSessionStartMessageIdentity,
@@ -15,6 +15,7 @@ import {
 } from './shared-bot-host-store'
 import type { SharedBotsCloud } from './shared-bots-cloud'
 import type { SharedBotHeldAttachment } from './shared-bot-held-uploads'
+import { reconcileSharedBotFirstMessages } from './shared-bot-first-message-reconcile'
 
 type Content = { text: string; attachments: SharedBotHeldAttachment[]; paths: string[] }
 type Start = {
@@ -88,8 +89,7 @@ export class SharedBotHeldSessionStarts {
     params: unknown,
     queryOnly = false
   ): Promise<BotSessionStartMessageOutcome> {
-    const raw =
-      typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {}
+    const raw = z.record(z.string(), z.unknown()).safeParse(params).data ?? {}
     const identity = BotSessionStartMessageIdentity.safeParse(raw.messageStart)
     const message = BotSessionStartMessage.safeParse(raw.message)
     const sessionId = placeholder(identity.data?.sessionId ?? '')
@@ -158,46 +158,8 @@ export class SharedBotHeldSessionStarts {
       this.flights.delete(key)
     }
   }
-
-  async reconcile(entry: SharedBotHostEntry): Promise<void> {
-    if (!entry.firstMessageStarts?.some((row) => row.outcome === 'unknown')) {
-      return
-    }
-    try {
-      const answer = await this.deps.cloud()?.mine()
-      if (!answer?.ok) {
-        return
-      }
-      const share = answer.value.shares.find((row) => row.shareId === entry.shareId)
-      if (!share) {
-        return
-      }
-      await this.deps.store.updateDurably(entry.shareId, (current) => {
-        if (!current) {
-          throw new Error('Shared agent removed')
-        }
-        const confirmed = (current.firstMessageStarts ?? []).filter(
-          (row) =>
-            row.outcome === 'unknown' &&
-            row.held &&
-            share.held.some((held) => held.clientMessageId === row.clientMessageId)
-        )
-        return {
-          ...current,
-          firstMessageStarts: (current.firstMessageStarts ?? []).map((row) =>
-            confirmed.includes(row) ? { ...row, outcome: 'accepted', reason: undefined } : row
-          ),
-          held: [
-            ...current.held,
-            ...confirmed
-              .filter(
-                (row) => !current.held.some((held) => held.clientMessageId === row.clientMessageId)
-              )
-              .map((row) => row.held!)
-          ]
-        }
-      })
-    } catch {}
+  reconcile(entry: SharedBotHostEntry): Promise<void> {
+    return reconcileSharedBotFirstMessages(this.deps, entry)
   }
 
   private outcome(receipt: SharedBotFirstMessageStart): BotSessionStartMessageOutcome {

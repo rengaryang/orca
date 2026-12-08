@@ -1,4 +1,3 @@
-/* eslint-disable max-lines */
 // The agents shared with this Orca account: found on Orca Cloud, paired over Orca Relay, and reached by
 // the window as hosts of their own. A message to a host that is away is held in Orca Cloud.
 import type { SharedBotHostFailures } from './shared-bot-host-failures'
@@ -35,6 +34,7 @@ import { SharedBotOfferWaits } from './shared-bot-offer-waits'
 import { SharedBotPhoneGrants } from './shared-bot-phone-grants'
 import { SharedBotReadPace, type SharedBotReadPaceDeps } from './shared-bot-read-pace'
 import { hasRelayCredential } from './shared-bot-host-key'
+import { advanceSharedBotHost } from './shared-bot-host-advance'
 
 // How long a call on a dropped link waits for the share list to say whether it was a revoke.
 const SHARES_LIST_WAIT_MS = 5000
@@ -306,26 +306,15 @@ export class SharedBotHosts {
   /** Accepts; dials a fresh invite at once so it is spent before it expires, and an online host so
    *  its agent is listed live. */
   private async advance(entry: SharedBotHostEntry): Promise<void> {
-    const share = this.shares?.get(entry.shareId)
-    if (!share) {
-      return
-    }
-    const step = nextPairingStep(entry, share, this.now())
-    if (step.kind === 'accept') {
-      const answer = await this.deps.cloud()?.accept(entry.shareId, {
-        v: 1,
-        devicePublicKey: entry.deviceKey.publicKeyB64,
-        sealKey: entry.sealKey.publicKeyB64
-      })
-      if (answer?.ok) {
-        this.store.put({ ...(this.store.get(entry.shareId) ?? entry), acceptedAt: this.now() })
-        this.offerWaits.accepted(entry)
-      }
-    } else if (step.kind === 'connect' && (step.credential.kind === 'invite' || share.hostOnline)) {
-      const link = await this.linkFor(entry).connect()
-      this.deps.failures?.linked(entry.shareId, link, share.hostOnline)
-      await this.phones.endRemoved(entry.shareId)
-    }
+    await advanceSharedBotHost(entry, this.shares?.get(entry.shareId), {
+      store: this.store,
+      cloud: this.deps.cloud,
+      now: this.now,
+      link: (candidate) => this.linkFor(candidate),
+      accepted: (candidate) => this.offerWaits.accepted(candidate),
+      endRemoved: (shareId) => this.phones.endRemoved(shareId),
+      failures: this.deps.failures
+    })
   }
 
   /** The link once any dial this entry can make has settled. */

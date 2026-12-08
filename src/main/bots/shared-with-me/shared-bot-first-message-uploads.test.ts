@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import nacl from 'tweetnacl'
+import { z } from 'zod'
 import { SharedBotHostStore, newSharedBotHostEntry } from './shared-bot-host-store'
 import { SharedBotHeldSends } from './shared-bot-held-sends'
 import type { SharedBotsCloud } from './shared-bots-cloud'
 import { SharedBotHosts } from './shared-bot-hosts'
-import type { SharedBotHostEntry } from './shared-bot-host-store'
 
 const dirs: string[] = []
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
@@ -42,8 +42,10 @@ it('restores owner-bound upload bytes after restart and removes staging atomical
   let held = new SharedBotHeldSends({ store, cloud: () => cloud, now: () => 42, changed: () => {} })
   const call = async (method: string, params: unknown) => {
     const answer = await held.answerHere(store.get('share')!, 'offline', method, params)
-    if (!answer?.ok) throw new Error('upload refused')
-    return answer.result as Record<string, unknown>
+    if (!answer?.ok) {
+      throw new Error('upload refused')
+    }
+    return z.record(z.string(), z.unknown()).parse(answer.result)
   }
   const start = {
     sessionId: owner.messageStart.sessionId,
@@ -67,7 +69,9 @@ it('restores owner-bound upload bytes after restart and removes staging atomical
       body: { kind: 'message', role: 'user', blocks: [{ type: 'image-ref', path }] }
     }
   })
-  expect(wrong?.ok && (wrong.result as { messageOutcome: string }).messageOutcome).toBe('refused')
+  expect(
+    wrong?.ok && z.object({ messageOutcome: z.string() }).parse(wrong.result).messageOutcome
+  ).toBe('refused')
   const reopened = new SharedBotHostStore(dir)
   await reopened.load()
   store = reopened
@@ -117,10 +121,9 @@ it('passes new live owner uploads through the service and finishes offline-owned
   service.stop()
   await service.ready()
   let link: 'live' | 'offline' = 'live'
-  const reach = service as unknown as {
-    reachShared: (id: string) => Promise<{ entry: SharedBotHostEntry; link: 'live' | 'offline' }>
-  }
-  vi.spyOn(reach, 'reachShared').mockImplementation(async () => ({ entry, link }))
+  Object.defineProperty(service, 'reachShared', {
+    value: async () => ({ entry, link })
+  })
   const sent: string[] = []
   const call = (method: string, params: unknown) =>
     service.answerHere(entry.environmentId, method, params, async () => {
@@ -147,7 +150,8 @@ it('passes new live owner uploads through the service and finishes offline-owned
     expect(sent).toEqual(['agentSessionAttachment.uploadStart'])
     link = 'offline'
     const offline = await call('agentSessionAttachment.uploadStart', start)
-    const uploadId = offline?.ok && (offline.result as { uploadId: string }).uploadId
+    const uploadId =
+      offline?.ok && z.object({ uploadId: z.string() }).parse(offline.result).uploadId
     expect(uploadId).not.toBe('remote-upload')
     link = 'live'
     const retry = await call('agentSessionAttachment.uploadStart', start)
@@ -159,10 +163,8 @@ it('passes new live owner uploads through the service and finishes offline-owned
     })
     expect(append?.ok).toBe(true)
     const commit = await call('agentSessionAttachment.uploadCommit', { uploadId })
-    expect(commit?.ok && (commit.result as { path: string }).path).toBe(
-      `shared-held-attachment:${uploadId}`
-    )
-    const path = commit?.ok && (commit.result as { path: string }).path
+    const path = commit?.ok && z.object({ path: z.string() }).parse(commit.result).path
+    expect(path).toBe(`shared-held-attachment:${uploadId}`)
     const first = {
       botId: owner.botId,
       messageStart: owner.messageStart,
@@ -172,9 +174,9 @@ it('passes new live owner uploads through the service and finishes offline-owned
       }
     }
     const accepted = await call('bots.session.start', first)
-    expect(accepted?.ok && (accepted.result as { messageOutcome: string }).messageOutcome).toBe(
-      'accepted'
-    )
+    expect(
+      accepted?.ok && z.object({ messageOutcome: z.string() }).parse(accepted.result).messageOutcome
+    ).toBe('accepted')
     const repeated = await call('bots.session.start', first)
     expect(repeated).toEqual(accepted)
     const reopened = new SharedBotHostStore(dir)

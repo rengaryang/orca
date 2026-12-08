@@ -11,11 +11,7 @@ import { NODE_PAIRED_E2EE_PRIMITIVES } from '../../../shared/remote-runtime/e2ee
 import nacl from 'tweetnacl'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { isMissingFileError } from '../../runtime/rpc/server/pairing/device-registry-corruption'
-import {
-  SharedBotHeldMessage,
-  SharedBotFirstMessageStart,
-  SharedBotFirstMessageUpload
-} from './shared-bot-held-store-schema'
+import * as heldSchema from './shared-bot-held-store-schema'
 export { SharedBotHeldMessage, SharedBotFirstMessageStart } from './shared-bot-held-store-schema'
 import * as durableWrite from './shared-bot-host-durable-write'
 
@@ -86,9 +82,9 @@ const SharedBotHostEntry = lazyZodSchema(() =>
     // The home an older build kept on this computer; removed at startup (shared-bot-home-cleanup.ts).
     homeWorkspaceId: Text.optional(),
     status: KeptStatus.optional(),
-    held: z.array(SharedBotHeldMessage),
-    firstMessageStarts: z.array(SharedBotFirstMessageStart).optional(),
-    firstMessageUploads: z.array(SharedBotFirstMessageUpload).optional(),
+    held: z.array(heldSchema.SharedBotHeldMessage),
+    firstMessageStarts: z.array(heldSchema.SharedBotFirstMessageStart).optional(),
+    firstMessageUploads: z.array(heldSchema.SharedBotFirstMessageUpload).optional(),
     // Absent in a store from before phones reached shared agents.
     phones: z.array(SharedBotPhone).default([])
   })

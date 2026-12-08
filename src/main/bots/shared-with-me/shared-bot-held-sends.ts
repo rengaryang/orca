@@ -1,8 +1,7 @@
-/* eslint-disable max-lines */
 // A teammate's messages held in Orca Cloud for a shared agent's host: where a send goes, the held
 // states the cloud reports, and Send again for one the host refused.
 import { UNKNOWN_SHARE_REFUSAL } from '../../../shared/connector-share-contract'
-import { agentShareCloudReason, reportAgentShareFailure } from '../../telemetry/agent-share-failure'
+import { reportAgentShareFailure } from '../../telemetry/agent-share-failure'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
@@ -20,12 +19,11 @@ import {
   sharedBotHeldRefusal
 } from '../../../shared/bots/shared-bot-held-routing'
 import { sharedBotFailure, sharedBotOffline } from './shared-bot-host-answers'
-import { handOffSharedBotMessage, type HandOffResult } from './shared-bot-hand-off'
-import {
-  sharedBotHostKey,
-  type SharedBotHeldMessage,
-  type SharedBotHostEntry,
-  type SharedBotHostStore
+import type { HandOffResult } from './shared-bot-hand-off'
+import type {
+  SharedBotHeldMessage,
+  SharedBotHostEntry,
+  SharedBotHostStore
 } from './shared-bot-host-store'
 import {
   sendsHeld,
@@ -42,6 +40,7 @@ import type { SharedBotsCloud } from './shared-bots-cloud'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { SharedBotHeldSessionStarts } from './shared-bot-held-session-start'
 import { SharedBotFirstMessageUploads } from './shared-bot-first-message-uploads'
+import { holdSharedBotSend, sharedBotHeldContent } from './shared-bot-held-send-custody'
 // A new chat started live under the id its held messages name, and the session the host gave it.
 const NewChatParams = lazyZodSchema(() => z.looseObject({ newChatId: z.string() }))
 const StartedSession = lazyZodSchema(() => z.looseObject({ sessionId: z.string() }))
@@ -82,7 +81,7 @@ export class SharedBotHeldSends {
     this.starts = new SharedBotHeldSessionStarts({
       ...deps,
       content: (entry, start) =>
-        this.heldContent(start.message.body.blocks, (path) =>
+        sharedBotHeldContent(start.message.body.blocks, (path) =>
           this.firstUploads.read(
             entry.shareId,
             entry.botId,
@@ -185,7 +184,7 @@ export class SharedBotHeldSends {
     if (!sendsHeld(entry, link, chat, this.states)) {
       return link === 'live' ? null : sharedBotOffline(entry)
     }
-    const content = this.heldContent(send.body.blocks)
+    const content = sharedBotHeldContent(send.body.blocks, (path) => this.uploads.read(path))
     const result = content && (await this.hold(entry, { chat, clientMessageId, ...content }))
     if (result?.kind === 'held' && content) {
       this.uploads.release(content.paths)
@@ -333,61 +332,17 @@ export class SharedBotHeldSends {
     replaces?: string,
     startedAs?: string
   ): Promise<HandOffResult | null> {
-    const hostKey = sharedBotHostKey(entry)
-    const cloud = this.deps.cloud()
-    if (!hostKey || !cloud) {
-      return null
-    }
-    const result = await handOffSharedBotMessage(cloud, entry, hostKey, {
-      ...message,
-      sentAt: this.deps.now()
-    })
-    if (result.kind !== 'held') {
-      reportAgentShareFailure({
-        stage: 'held_send',
-        reason: result.kind === 'too-large' ? 'too_large' : agentShareCloudReason(result.failure)
-      })
-    }
-    if (result.kind === 'held') {
-      this.states.set(result.held.clientMessageId, 'waiting')
-      this.heldAtRead.set(result.held.clientMessageId, this.reads)
-      await this.deps.store.updateDurably(entry.shareId, (current = entry) => ({
-        ...current,
-        held: [
-          ...current.held.filter((held) => held.clientMessageId !== replaces),
-          startedAs ? { ...result.held, startedAs } : result.held
-        ]
-      }))
-      this.deps.changed()
-    }
-    return result
-  }
-
-  /** The words and attachments a held message carries; null when a block can't be held (an
-   *  attachment already in the host's store, or anything but text and attachments). */
-  private heldContent(
-    blocks: readonly { type: string; text?: string; path?: string }[],
-    read = (path: string) => this.uploads.read(path)
-  ): {
-    text: string
-    attachments: SharedBotHeldAttachment[]
-    paths: string[]
-  } | null {
-    const texts: string[] = []
-    const attachments: SharedBotHeldAttachment[] = []
-    const paths: string[] = []
-    for (const block of blocks) {
-      const attachment = block.type === 'image-ref' && block.path ? read(block.path) : null
-      if (block.type === 'text' && block.text !== undefined) {
-        texts.push(block.text)
-      } else if (attachment && block.path) {
-        attachments.push(attachment)
-        paths.push(block.path)
-      } else {
-        return null
-      }
-    }
-    return { text: texts.join('\n\n'), attachments, paths }
+    return holdSharedBotSend(
+      this.deps,
+      entry,
+      message,
+      (id) => {
+        this.states.set(id, 'waiting')
+        this.heldAtRead.set(id, this.reads)
+      },
+      replaces,
+      startedAs
+    )
   }
 
   private state(held: SharedBotHeldMessage): SharedBotHeldState {
