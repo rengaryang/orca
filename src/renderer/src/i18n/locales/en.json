@@ -22533,6 +22533,11 @@
       },
       "composer": {
         "send": "Send",
+        "newChatSend": "New chat & send",
+        "newChatUnknown": "Admission is unknown. Check the same submission; do not send it again.",
+        "newChatUnsupported": "New chat & send requires verified support on this Bot host. Update or reconnect the host.",
+        "checkNewChat": "Check submission",
+        "retryNewChat": "Retry same submission",
         "planMode": "Plan",
         "moreControls": "More chat controls",
         "exitPlanMode": "Exit plan mode",

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { recomputeOn } from '@/lib/recompute-on'
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import { createStructuredAgentSessionOperationId } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionSendBody } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
@@ -62,7 +63,7 @@ export function useNativeChatNewChatSend(args: {
     BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY
   )
   const key = JSON.stringify([workspaceId, sourceSessionId])
-  useSyncExternalStore(
+  const revision = useSyncExternalStore(
     (listener) => {
       const scoped = listeners.get(key) ?? new Set<() => void>()
       scoped.add(listener)
@@ -76,7 +77,7 @@ export function useNativeChatNewChatSend(args: {
     },
     () => revisions.get(key) ?? 0
   )
-  const operation = pending.get(key)
+  const operation = recomputeOn([revision], () => pending.get(key))
   const draftScope = structuredAgentSessionDraftScopeKey(sourceSessionId)
   const storedDraft = useSyncExternalStore(
     (listener) => subscribeToNativeChatComposerDraft(draftScope, listener),
