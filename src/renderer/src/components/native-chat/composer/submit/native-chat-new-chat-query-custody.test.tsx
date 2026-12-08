@@ -73,89 +73,92 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-it('Check accepted consumes held custody once, preserving identical-prefix new edits and opening the admitted teammate placeholder', async () => {
-  clearNativeChatComposerDraftsForTests()
-  setNativeChatComposerDraftStorageForTests(createMemoryNativeChatComposerDraftStorage())
-  await hydrateNativeChatComposerDrafts()
-  updateNativeChatComposerDraft(source, { text: 'first', images: [] }, 'immediate')
-  rpc.start.mockResolvedValue({ sessionId: 'request-id', messageOutcome: 'unknown' })
-  rpc.query.mockResolvedValue({ sessionId: 'shared-new-admitted', messageOutcome: 'accepted' })
-  const hook = renderHook(() => {
-    const draft = useNativeChatDraft(source, () => false)
-    const newChat = useNativeChatNewChatSend({
-      bot,
-      workspaceId: 'teammate-workspace',
-      sourceSessionId: 'query-prefix-source',
-      working: true,
-      onError: () => {}
+it.each([true, false])(
+  'Check accepted consumes held custody once and preserves new edits (working=%s)',
+  async (working) => {
+    clearNativeChatComposerDraftsForTests()
+    setNativeChatComposerDraftStorageForTests(createMemoryNativeChatComposerDraftStorage())
+    await hydrateNativeChatComposerDrafts()
+    updateNativeChatComposerDraft(source, { text: 'first', images: [] }, 'immediate')
+    rpc.start.mockResolvedValue({ sessionId: 'request-id', messageOutcome: 'unknown' })
+    rpc.query.mockResolvedValue({ sessionId: 'shared-new-admitted', messageOutcome: 'accepted' })
+    const hook = renderHook(() => {
+      const draft = useNativeChatDraft(source, () => false)
+      const newChat = useNativeChatNewChatSend({
+        bot,
+        workspaceId: 'teammate-workspace',
+        sourceSessionId: 'query-prefix-source',
+        working,
+        onError: () => {}
+      })
+      const transport: NativeChatStructuredComposerTransport = {
+        newChat,
+        capturePresentation: () => () => true,
+        send: () => {
+          throw new Error('Source send must not run')
+        },
+        dispatchCommand: () => {
+          throw new Error('Source command must not run')
+        },
+        optionsSurface: {
+          getSnapshot: () => [],
+          setOption: async () => ({ snapshot: [] }),
+          invokeAction: async () => ({ snapshot: [] }),
+          subscribe: () => () => {}
+        },
+        optionSnapshot: [],
+        onError: () => {},
+        runtime: 'remote',
+        runtimeEnvironmentId: 'teammate-host',
+        sessionId: 'query-prefix-source'
+      }
+      const send = useNativeChatStructuredComposerSend({
+        agent: 'pi',
+        draftScopeKey: source,
+        imageAttachments: [],
+        structuredTransport: transport,
+        isComposing: () => false,
+        classifySend: () => 'chat',
+        clearSkillOrigin: () => {},
+        setDraft: draft.setDraft,
+        setCaret: () => {}
+      })
+      return { newChat, send }
     })
-    const transport: NativeChatStructuredComposerTransport = {
-      newChat,
-      capturePresentation: () => () => true,
-      send: () => {
-        throw new Error('Source send must not run')
-      },
-      dispatchCommand: () => {
-        throw new Error('Source command must not run')
-      },
-      optionsSurface: {
-        getSnapshot: () => [],
-        setOption: async () => ({ snapshot: [] }),
-        invokeAction: async () => ({ snapshot: [] }),
-        subscribe: () => () => {}
-      },
-      optionSnapshot: [],
-      onError: () => {},
-      runtime: 'remote',
-      runtimeEnvironmentId: 'teammate-host',
-      sessionId: 'query-prefix-source'
+    await act(async () => {
+      expect(await hook.result.current.send('first', [], { newChat: true })).toBe(false)
+    })
+    const pending = readNativeChatComposerDraft(source).pendingNewChatSend
+    if (!pending) {
+      throw new Error('Missing pending custody')
     }
-    const send = useNativeChatStructuredComposerSend({
-      agent: 'pi',
-      draftScopeKey: source,
-      imageAttachments: [],
-      structuredTransport: transport,
-      isComposing: () => false,
-      classifySend: () => 'chat',
-      clearSkillOrigin: () => {},
-      setDraft: draft.setDraft,
-      setCaret: () => {}
+    expect(readNativeChatComposerDraft(source).text).toBe('')
+    expect(readNativeChatComposerDraft(pending.heldDraftScope).text).toBe('first')
+    await act(async () => {
+      updateNativeChatComposerDraft(source, { text: 'first plus new edit' }, 'immediate')
     })
-    return { newChat, send }
-  })
-  await act(async () => {
-    expect(await hook.result.current.send('first', [], { newChat: true })).toBe(false)
-  })
-  const pending = readNativeChatComposerDraft(source).pendingNewChatSend
-  if (!pending) {
-    throw new Error('Missing pending custody')
+    await act(async () => {
+      hook.result.current.newChat?.retry()
+      await vi.waitFor(() => expect(rpc.activate).toHaveBeenCalledTimes(1))
+      await nativeChatComposerDraftWritesSettled()
+    })
+    expect(readNativeChatComposerDraft(source).text).toBe('first plus new edit')
+    expect(readNativeChatComposerDraft(source).pendingNewChatSend).toBeUndefined()
+    expect(readNativeChatComposerDraft(pending.heldDraftScope).text).toBe('')
+    expect(rpc.start).toHaveBeenCalledTimes(1)
+    expect(rpc.query).toHaveBeenCalledTimes(1)
+    expect(rpc.query.mock.calls[0][1].messageStart).toEqual({
+      sessionId: pending.sessionId,
+      clientOperationId: pending.clientOperationId
+    })
+    expect(rpc.activate.mock.calls).toEqual([
+      [
+        {
+          structuredSession: { workspaceId: 'teammate-workspace', sessionId: 'shared-new-admitted' }
+        },
+        undefined,
+        { kind: 'environment', environmentId: 'teammate-host' }
+      ]
+    ])
   }
-  expect(readNativeChatComposerDraft(source).text).toBe('')
-  expect(readNativeChatComposerDraft(pending.heldDraftScope).text).toBe('first')
-  await act(async () => {
-    updateNativeChatComposerDraft(source, { text: 'first plus new edit' }, 'immediate')
-  })
-  await act(async () => {
-    hook.result.current.newChat?.retry()
-    await vi.waitFor(() => expect(rpc.activate).toHaveBeenCalledTimes(1))
-    await nativeChatComposerDraftWritesSettled()
-  })
-  expect(readNativeChatComposerDraft(source).text).toBe('first plus new edit')
-  expect(readNativeChatComposerDraft(source).pendingNewChatSend).toBeUndefined()
-  expect(readNativeChatComposerDraft(pending.heldDraftScope).text).toBe('')
-  expect(rpc.start).toHaveBeenCalledTimes(1)
-  expect(rpc.query).toHaveBeenCalledTimes(1)
-  expect(rpc.query.mock.calls[0][1].messageStart).toEqual({
-    sessionId: pending.sessionId,
-    clientOperationId: pending.clientOperationId
-  })
-  expect(rpc.activate.mock.calls).toEqual([
-    [
-      {
-        structuredSession: { workspaceId: 'teammate-workspace', sessionId: 'shared-new-admitted' }
-      },
-      undefined,
-      { kind: 'environment', environmentId: 'teammate-host' }
-    ]
-  ])
-})
+)

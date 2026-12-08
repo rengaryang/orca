@@ -86,7 +86,7 @@ export function useNativeChatNewChatSend(args: {
     () => readNativeChatComposerDraft(draftScope)
   )
   const recovered = storedDraft.pendingNewChatSend
-  if (!bot || (!args.working && !operation && !recovered)) {
+  if (!bot) {
     return undefined
   }
   const report = async (run: Promise<{ messageOutcome: string; reason?: string }>) => {

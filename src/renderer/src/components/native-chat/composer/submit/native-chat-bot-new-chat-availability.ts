@@ -13,7 +13,6 @@ export function botNewChatSendAvailability(input: {
   return {
     visible:
       input.bot &&
-      input.working &&
       !input.editing &&
       (input.capability === 'supported' || input.pending) &&
       (input.text.trim() !== '' || input.images.length > 0 || input.pending),
@@ -37,7 +36,6 @@ export function nativeChatNewChatFieldProps(
   const availability = botNewChatSendAvailability({
     ...input,
     bot: control !== undefined,
-    working: input.working || control?.pending === true,
     pending: control?.pending === true,
     capability: control?.capability ?? 'unknown'
   })
