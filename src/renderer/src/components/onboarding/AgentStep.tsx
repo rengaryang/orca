@@ -180,16 +180,22 @@ export function AgentStep({
               components={{ agent: <span className="font-medium text-foreground" /> }}
             />
           </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="shrink-0"
-            onClick={(event) => openAppHttpLink(selectedEntry.homepageUrl, { event })}
-          >
-            {t('auto.components.onboarding.AgentStep.9c163bb0e0', 'Install instructions')}
-            <ExternalLink className="size-3" />
-          </Button>
+          {selectedEntry.homepageUrl && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="shrink-0"
+              onClick={(event) => {
+                if (selectedEntry.homepageUrl) {
+                  openAppHttpLink(selectedEntry.homepageUrl, { event })
+                }
+              }}
+            >
+              {t('auto.components.onboarding.AgentStep.9c163bb0e0', 'Install instructions')}
+              <ExternalLink className="size-3" />
+            </Button>
+          )}
         </div>
       )}
       <section

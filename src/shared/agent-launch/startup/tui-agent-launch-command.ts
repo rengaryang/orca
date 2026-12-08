@@ -1,4 +1,5 @@
 import { analyzeAgentChoiceArgs } from '../choices/agent-choice-args'
+import { isLocalAgentCliNonInteractiveCommand } from '../../agent-status/process/local-agent-cli-command'
 import {
   removeOverriddenAgentSessionArgs,
   resolveAgentSessionOptionLaunch
@@ -111,6 +112,10 @@ export function resolveAgentLaunchCommand(args: {
     : { ok: true as const, tokens: [], spans: [] }
   if (!trailingTokens.ok) {
     return { ok: false, error: `CLI arguments are invalid: ${trailingTokens.error}` }
+  }
+  const invocation = tokenizeStartupCommand(`${command} ${args.agentArgs ?? ''}`, args.shell)
+  if (invocation.ok && isLocalAgentCliNonInteractiveCommand(args.agent, invocation.tokens)) {
+    return { ok: false, error: 'This command is non-interactive. Launch the agent’s TUI instead.' }
   }
   const sourceModels =
     args.sessionOptions && !args.sessionOptions.model && args.agentArgs

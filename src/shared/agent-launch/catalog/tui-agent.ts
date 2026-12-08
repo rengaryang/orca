@@ -40,6 +40,8 @@ export type TuiAgent =
   | 'devin'
   | 'ante' // Ante (Antigma Labs)
   | 'trae'
+  | 'doubao'
+  | 'dbcode'
   | 'muse' // Muse (Meta `muse` CLI)
   | 'zcode' // ZCode (Z.ai `zcode` CLI)
   | 'prime-agent' // Prime Agent (Prime Intellect)

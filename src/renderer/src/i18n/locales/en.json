@@ -1,4 +1,10 @@
 {
+  "agents": {
+    "localCli": {
+      "doubao": "Doubao",
+      "dbcode": "DBCode"
+    }
+  },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
     "stopping": "Wait for the agent to stop before sending the queue.",
@@ -22065,6 +22071,9 @@
     }
   },
   "components": {
+    "agentLaunch": {
+      "chatProviderContractUnavailable": "Provider chat contract not verified"
+    },
     "onboarding": {
       "flow": {
         "stepTooltip": {

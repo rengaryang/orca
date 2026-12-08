@@ -45,6 +45,8 @@ const ICONABLE_AGENT_TYPES: Record<TerminalAgent, true> = {
   devin: true,
   ante: true,
   trae: true,
+  doubao: true,
+  dbcode: true,
   muse: true,
   zcode: true,
   dsh: true,

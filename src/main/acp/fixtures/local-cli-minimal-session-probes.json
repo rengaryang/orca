@@ -1,0 +1,153 @@
+{
+  "probe": {
+    "scope": "one-minimal-session-prompt",
+    "promptBodyStored": false,
+    "networkToolsAllowed": false,
+    "permissionsPolicy": "deny",
+    "temporaryCwdCleaned": true,
+    "estimatedMaximumTurnsPerProvider": 2,
+    "actualTurnsPerProvider": 1
+  },
+  "providers": [
+    {
+      "agent": "doubao",
+      "version": "2.39.2",
+      "initializeCapabilities": {
+        "loadSession": true,
+        "sessionCapabilities": ["list"],
+        "image": false
+      },
+      "session": {
+        "created": true,
+        "opaqueIdHash": "f24c0814779c9bf5",
+        "temporarySessionMayRemain": true,
+        "normalizedEvents": ["session/update:agent_message_chunk", "response"],
+        "finalResponseObserved": true,
+        "stopReason": "end_turn",
+        "exactExpectedResponse": true,
+        "permissionRequested": false,
+        "toolObserved": false
+      },
+      "standingInstructions": {
+        "advertised": false,
+        "verified": false
+      },
+      "cancel": {
+        "tested": false,
+        "reason": "standing-instructions-gate-failed"
+      },
+      "resume": {
+        "tested": false,
+        "reason": "standing-instructions-gate-failed"
+      },
+      "ownedProcessClose": {
+        "rootExited": true,
+        "ownedProcessGroupGone": true,
+        "exitCode": 0
+      },
+      "supportLevel": "cli-only"
+    },
+    {
+      "agent": "trae",
+      "version": "0.219.0",
+      "initializeCapabilities": {
+        "loadSession": true,
+        "sessionCapabilities": [
+          "additionalDirectories",
+          "close",
+          "fork",
+          "list",
+          "resume",
+          "systemPrompt"
+        ],
+        "image": true
+      },
+      "session": {
+        "created": true,
+        "opaqueIdHash": "3d652f2d4707ea85",
+        "temporarySessionMayRemain": true,
+        "normalizedEvents": [
+          "session/update:available_commands_update",
+          "session/update:agent_message_chunk",
+          "session/update:agent_message_chunk",
+          "session/update:agent_message_chunk",
+          "session/update:usage_update",
+          "response"
+        ],
+        "finalResponseObserved": true,
+        "stopReason": "end_turn",
+        "exactExpectedResponse": false,
+        "permissionRequested": false,
+        "toolObserved": false
+      },
+      "standingInstructions": {
+        "advertised": true,
+        "verified": false
+      },
+      "cancel": {
+        "tested": false,
+        "reason": "standing-instructions-gate-failed"
+      },
+      "resume": {
+        "tested": false,
+        "reason": "standing-instructions-gate-failed"
+      },
+      "ownedProcessClose": {
+        "rootExited": true,
+        "ownedProcessGroupGone": true,
+        "exitCode": -15
+      },
+      "supportLevel": "cli-only"
+    },
+    {
+      "agent": "dbcode",
+      "version": "2.1.0",
+      "initializeCapabilities": {
+        "loadSession": true,
+        "sessionCapabilities": [
+          "additionalDirectories",
+          "close",
+          "delete",
+          "fork",
+          "list",
+          "resume"
+        ],
+        "image": true
+      },
+      "session": {
+        "created": true,
+        "opaqueIdHash": "b74ef4a9d3176f7b",
+        "temporarySessionMayRemain": true,
+        "normalizedEvents": [
+          "session/update:available_commands_update",
+          "session/update:agent_message_chunk",
+          "session/update:usage_update",
+          "response"
+        ],
+        "finalResponseObserved": true,
+        "stopReason": "end_turn",
+        "exactExpectedResponse": true,
+        "permissionRequested": false,
+        "toolObserved": false
+      },
+      "standingInstructions": {
+        "advertised": false,
+        "verified": false
+      },
+      "cancel": {
+        "tested": false,
+        "reason": "standing-instructions-gate-failed"
+      },
+      "resume": {
+        "tested": false,
+        "reason": "standing-instructions-gate-failed"
+      },
+      "ownedProcessClose": {
+        "rootExited": true,
+        "ownedProcessGroupGone": true,
+        "exitCode": 0
+      },
+      "supportLevel": "cli-only"
+    }
+  ]
+}

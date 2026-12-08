@@ -18,7 +18,7 @@ export type AgentCatalogEntry = {
   /** Domain for Google's favicon service — used for agents without an SVG icon. */
   faviconDomain?: string
   /** Homepage/install docs URL, sourced from the README agent badge list. */
-  homepageUrl: string
+  homepageUrl?: string
 }
 
 export const getAgentCatalog = createLocalizedCatalog(buildAgentCatalogEntries)

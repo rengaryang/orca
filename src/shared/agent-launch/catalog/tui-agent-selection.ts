@@ -34,6 +34,8 @@ export const TUI_AGENT_AUTO_PICK_ORDER = [
   'mimo-code',
   'minimax-code',
   'ante',
+  'doubao',
+  'dbcode',
   'trae',
   'muse',
   'dsh',

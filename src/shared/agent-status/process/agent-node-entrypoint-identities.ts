@@ -7,6 +7,11 @@ export const EXACT_NODE_ENTRYPOINT_IDENTITIES: readonly {
   agent: TuiAgent
   processName: string
 }[] = [
+  {
+    pattern: /(?:^|\/)node_modules\/@bytedance-dev\/doubao-cli\/scripts\/run\.cjs$/,
+    agent: 'doubao',
+    processName: 'doubao'
+  },
   // Cursor's versioned index.js is generic; only its install path distinguishes ordinary Node apps.
   {
     pattern: /(?:^|\/)cursor-agent\/versions\/[^/]+\/index\.js$/,

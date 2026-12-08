@@ -12,6 +12,7 @@ import {
   COPILOT_VARIADIC
 } from './copilot-launch-option-names'
 
+import { TRAE_PERMISSION_CARRIERS, TRAE_PERMISSION_VALUES } from './local-cli-permission-options'
 export const CODEX_PERMISSION_CONFIG_ROOTS = [
   'approval_policy',
   'sandbox_mode',
@@ -68,6 +69,9 @@ const EXTRA_CARRIERS: Partial<Record<TuiAgent, readonly string[]>> = {
   claude: CLAUDE_PERMISSION_OPTIONS,
   'claude-agent-teams': CLAUDE_PERMISSION_OPTIONS,
   codex: ['-a', '--ask-for-approval', '-s', '--sandbox', '--yolo', '--not-so-yolo', '--full-auto'],
+  doubao: ['--permission-mode', '--dangerously-bypass-approvals-and-sandbox'],
+  trae: TRAE_PERMISSION_CARRIERS,
+  dbcode: ['--auto'],
   grok: ['--permission-mode', '--always-approve', '--yolo', '--dangerously-skip-permissions'],
   gemini: ['--approval-mode', '-y'],
   // Why: Cursor exits when --auto-review meets --force (or its -f, --yolo aliases).
@@ -93,6 +97,8 @@ const CODEX_VALUES = [
 ]
 const EXTRA_VALUES: Partial<Record<TuiAgent, readonly string[]>> = {
   codex: CODEX_VALUES,
+  doubao: ['-C', '--permission-mode'],
+  trae: TRAE_PERMISSION_VALUES,
   antigravity: ['-mode'],
   grok: GROK_LAUNCH_VALUE_OPTIONS,
   copilot: COPILOT_LAUNCH_VALUE_OPTIONS

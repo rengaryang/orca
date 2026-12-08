@@ -79,11 +79,14 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       cmd: 'ante',
       homepageUrl: 'https://github.com/AntigmaLabs/ante-preview'
     },
+    { id: 'doubao', label: translate('agents.localCli.doubao', 'Doubao'), cmd: 'doubao' },
+    { id: 'dbcode', label: translate('agents.localCli.dbcode', 'DBCode'), cmd: 'dbcode' },
     {
       id: 'trae',
       label: translate('auto.lib.agent.catalog.060d152fb5', 'Trae'),
       // Why: matches TUI_AGENT_CONFIG.trae.detectCmd, not the ambiguous `trae-cli` — see the Why there.
       cmd: 'traecli',
+      searchAliases: ['traex', 'traecli', 'TraeX'],
       // Why: bare `trae.cn` 404s on Google's favicon service.
       homepageUrl: 'https://docs.trae.cn/cli_get-started-with-trae-cli'
     },
