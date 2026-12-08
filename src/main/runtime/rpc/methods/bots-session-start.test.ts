@@ -40,7 +40,7 @@ describe('Bot RPC durable message consumers', () => {
     const result = await startBotMessageSession(params, { runtime: rig.runtime })
     expect(result).toEqual({ sessionId: 'bot-message-chat', messageOutcome: 'accepted' })
     const before = await (await rig.host.journalReads(result.sessionId)).submission('bot-first')
-    bot.permissionMode = 'bypassPermissions'
+    bot.permissionMode = 'full-access'
     expect(await startBotMessageSession(params, { runtime: rig.runtime })).toEqual(result)
     rig = await physicalReload(rig, { restore: false })
     vi.spyOn(rig.runtime.bots, 'list').mockImplementation(() => [bot])

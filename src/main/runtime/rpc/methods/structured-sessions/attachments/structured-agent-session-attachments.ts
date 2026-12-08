@@ -18,7 +18,7 @@ import {
   AttachmentUploadIdParams,
   AttachmentUploadStartParams
 } from '../../../../../../shared/rpc-contract/structured-agent-session/agent-session-attachment-params'
-import type { AttachmentUploadStartParams as AttachmentUploadStartParamsType } from '../../../../../../shared/rpc-contract/structured-agent-session/agent-session-attachment-params'
+import type { BotSessionStartAttachmentOwner } from '../../../../../../shared/bots/bot-session-start-message'
 import { remoteFileContentBudget } from '../../files/files-remote-content-budget'
 import type { AgentSessionAttachmentStore } from '../../../../../native-chat/agent-session-attachments/agent-session-attachment-store'
 import { getAgentSessionAttachmentStore } from '../../../../../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
@@ -30,10 +30,7 @@ import { botShareScopeOf } from '../../../../../bots/team-share/bot-share-chats'
 import { botSharedWithAccount } from '../../../../../bots/team-share/bot-share-access'
 import { BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY } from '../../../../../../shared/bots/bot-session-start-message'
 
-function botMessageUploadOwnerKey(
-  owner: NonNullable<AttachmentUploadStartParamsType['botMessageOwner']>,
-  name: string
-): string {
+function botMessageUploadOwnerKey(owner: BotSessionStartAttachmentOwner, name: string): string {
   return JSON.stringify([owner.botId, owner.clientMessageId, owner.messageStart, name])
 }
 
@@ -74,9 +71,8 @@ export const STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS = [
         throw new Error('Bot message uploads are not supported by this client')
       }
       if ('sessionId' in params && params.botMessageOwner) {
-        const bot = ctx.runtime.bots
-          .list()
-          .find((entry) => entry.id === params.botMessageOwner.botId)
+        const botMessageOwner = params.botMessageOwner
+        const bot = ctx.runtime.bots.list().find((entry) => entry.id === botMessageOwner.botId)
         const share = botShareScopeOf(ctx)
         if (!bot || (share && !botSharedWithAccount(ctx.runtime.bots.list(), share))) {
           throw new Error('Bot message upload owner is not available')
@@ -85,7 +81,7 @@ export const STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS = [
         return store.startBotMessageUpload({
           callerKey,
           sessionId: params.sessionId,
-          botMessageOwnerKey: botMessageUploadOwnerKey(params.botMessageOwner, params.name),
+          botMessageOwnerKey: botMessageUploadOwnerKey(botMessageOwner, params.name),
           name: params.name,
           byteLength: params.byteLength
         })
