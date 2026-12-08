@@ -20,6 +20,7 @@ import {
 import type { Bot } from '../../../../shared/bot-types'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { createBotNewChatSubmission } from '../native-chat/composer/submit/native-chat-bot-new-chat-submission'
 
 const bot: Bot = {
   id: 'bot',
@@ -122,6 +123,30 @@ it('admits only the resolved Bot RPC target with its dedicated capability, even 
   expect((await startWorkspaceAgentSessionWithMessage(resolved, params)).messageOutcome).toBe(
     'refused'
   )
+  expect(admitted).toBe(0)
+  let released = false
+  let attempted = false
+  const uncertain = createBotNewChatSubmission({
+    ...params.messageStart,
+    clientMessageId: params.message.clientMessageId,
+    submit: async () => {
+      if (!attempted) {
+        attempted = true
+        throw new Error('lost response')
+      }
+      return startWorkspaceAgentSessionWithMessage(resolved, params, true)
+    },
+    consume: () => {
+      throw new Error('Unverified host cannot prove acceptance')
+    },
+    release: () => {
+      released = true
+    }
+  })
+  await uncertain.run()
+  await uncertain.retry()
+  expect(uncertain.state).toBe('unknown')
+  expect(released).toBe(false)
   expect(admitted).toBe(0)
   markRuntimeEnvironmentCompatible(
     'actual-bot-host',

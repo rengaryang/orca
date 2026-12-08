@@ -2,7 +2,6 @@ import { structuredAgentSessionSendBody } from '../../../../../../shared/agent-s
 import { structuredAgentSessionPayloadFingerprint } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { promptSkillRefs } from '../editor/native-chat-prompt-document'
 import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
-import { settleNativeChatNewChatDraft } from '../../drafts/native-chat-new-chat-held-draft'
 import type { NativeChatPendingNewChatSend } from '../../drafts/native-chat-pending-new-chat-send'
 import {
   queryWorkspaceAgentSessionMessage,
@@ -11,7 +10,7 @@ import {
 } from '../../../bots/workspace-agent-target'
 
 export async function recoverNativeChatNewChatSubmission(
-  source: string,
+  _source: string,
   pending: NativeChatPendingNewChatSend,
   resolved: ResolvedWorkspaceAction,
   replay: boolean
@@ -53,8 +52,7 @@ export async function recoverNativeChatNewChatSubmission(
     workspaceId: pending.workspaceId
   }
   const outcome = await (replay
-    ? startWorkspaceAgentSessionWithMessage(captured, params)
+    ? startWorkspaceAgentSessionWithMessage(captured, params, true)
     : queryWorkspaceAgentSessionMessage(captured, params))
-  settleNativeChatNewChatDraft(source, pending, outcome.messageOutcome)
   return outcome
 }

@@ -8,8 +8,7 @@ import {
   resolveWorkspaceAction,
   startWorkspaceAgentSessionWithMessage
 } from '../../../bots/workspace-agent-target'
-import { openBotChatTab } from '../../../bots/bot-session-open'
-import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
+import { activateNativeChatAcceptedNewChat } from './native-chat-new-chat-activation'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { createBotNewChatSubmission } from './native-chat-bot-new-chat-submission'
 import { nativeChatStructuredPrompt } from './native-chat-structured-composer-dispatch'
@@ -114,9 +113,14 @@ export function useNativeChatNewChatSend(args: {
     await report(Promise.resolve(outcome))
     if (operation) {
       operation.reconcile(outcome)
+    } else {
+      settleNativeChatNewChatDraft(draftScope, recovered, outcome.messageOutcome)
     }
-    if (outcome.messageOutcome === 'accepted') {
-      void openBotChatTab(resolved.agent, recovered.sessionId)
+    if (outcome.messageOutcome === 'accepted' && !operation) {
+      void activateNativeChatAcceptedNewChat(
+        { ...recovered, catalogHostId: resolved.catalogHostId },
+        outcome.sessionId
+      )
     }
   }
   return {
@@ -151,12 +155,13 @@ export function useNativeChatNewChatSend(args: {
             }
       identities.set(key, { fingerprint, identity })
       let body: ReturnType<typeof structuredAgentSessionSendBody> | undefined
+      let dispatched = false
       let preparedDraft = custody.submittedDraft
       let held: NativeChatPendingNewChatSend | undefined
       const submission = createBotNewChatSubmission({
         ...identity,
         changed: () => notify(key),
-        consume: () => {
+        consume: (outcome) => {
           custody.consume()
           if (held) {
             settleNativeChatNewChatDraft(draftScope, held, 'accepted')
@@ -164,18 +169,7 @@ export function useNativeChatNewChatSend(args: {
           identities.delete(key)
           pending.delete(key)
           notify(key)
-          const open = resolved.isOwnWorkspace
-            ? openBotChatTab(resolved.agent, identity.sessionId)
-            : activateAiVaultStructuredSession(
-                {
-                  structuredSession: {
-                    workspaceId: resolved.workspaceId,
-                    sessionId: identity.sessionId
-                  }
-                },
-                undefined,
-                resolved.activationTarget
-              )
+          const open = activateNativeChatAcceptedNewChat(resolved, outcome.sessionId)
           void open.catch(() =>
             onError('Message accepted. Open the new chat from Chats; do not send it again.')
           )
@@ -265,10 +259,16 @@ export function useNativeChatNewChatSend(args: {
               }
             }
           }
-          return startWorkspaceAgentSessionWithMessage(resolved, {
-            message: { clientMessageId: ids.clientMessageId, body },
-            messageStart: { sessionId: ids.sessionId, clientOperationId: ids.clientOperationId }
-          })
+          const replay = dispatched
+          dispatched = true
+          return startWorkspaceAgentSessionWithMessage(
+            resolved,
+            {
+              message: { clientMessageId: ids.clientMessageId, body },
+              messageStart: { sessionId: ids.sessionId, clientOperationId: ids.clientOperationId }
+            },
+            replay
+          )
         }
       })
       pending.set(key, submission)

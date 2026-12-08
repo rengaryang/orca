@@ -83,4 +83,24 @@ describe('Bot first-message custody', () => {
     expect(consumed).toBe(false)
     expect(released).toBe(true)
   })
+
+  it('hands accepted placeholder custody to its admitted session while preserving requested replay identity', async () => {
+    let opened = ''
+    const submission = createBotNewChatSubmission({
+      sessionId: 'requested-session',
+      clientOperationId: '1796698487398-12345678123442348234123456789abc',
+      clientMessageId: 'first-message',
+      submit: async (identity) => {
+        expect(identity.sessionId).toBe('requested-session')
+        return { sessionId: 'shared-new-placeholder', messageOutcome: 'accepted' }
+      },
+      consume: (outcome) => {
+        opened = outcome.sessionId
+      },
+      release: () => {}
+    })
+    await submission.run()
+    expect(opened).toBe('shared-new-placeholder')
+    expect((await submission.run()).sessionId).toBe('shared-new-placeholder')
+  })
 })

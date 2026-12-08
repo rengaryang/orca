@@ -9,7 +9,7 @@ export type BotNewChatIdentity = {
 export function createBotNewChatSubmission(
   args: BotNewChatIdentity & {
     submit: (identity: BotNewChatIdentity) => Promise<BotSessionStartMessageOutcome>
-    consume: () => void
+    consume: (outcome: BotSessionStartMessageOutcome) => void
     release: () => void
     changed?: () => void
   }
@@ -22,8 +22,9 @@ export function createBotNewChatSubmission(
   let state: 'ready' | 'pending' | 'accepted' | 'refused' | 'unknown' = 'ready'
   let reason: string | undefined
   let flight: Promise<BotSessionStartMessageOutcome> | undefined
+  let admittedSessionId = identity.sessionId
   const result = (): BotSessionStartMessageOutcome => ({
-    sessionId: identity.sessionId,
+    sessionId: admittedSessionId,
     messageOutcome: state === 'accepted' || state === 'refused' ? state : 'unknown',
     ...(reason ? { reason } : {})
   })
@@ -34,7 +35,10 @@ export function createBotNewChatSubmission(
     state = outcome.messageOutcome
     reason = outcome.reason
     if (state === 'accepted') {
-      args.consume()
+      admittedSessionId = outcome.sessionId
+    }
+    if (state === 'accepted') {
+      args.consume(outcome)
     }
     if (state !== 'unknown') {
       args.release()

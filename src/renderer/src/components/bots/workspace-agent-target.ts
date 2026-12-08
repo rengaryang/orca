@@ -106,9 +106,17 @@ export async function startWorkspaceAgentSession(
 
 export async function startWorkspaceAgentSessionWithMessage(
   resolved: ResolvedWorkspaceAction,
-  params: BotSessionStartMessageParams
+  params: BotSessionStartMessageParams,
+  replay = false
 ): Promise<BotSessionStartMessageOutcome> {
-  const target = requireTarget(resolved)
+  if (!resolved.target) {
+    return {
+      sessionId: params.messageStart.sessionId,
+      messageOutcome: replay ? 'unknown' : 'refused',
+      reason: 'Bot target is unavailable. Keep this submission until it can be checked.'
+    }
+  }
+  const target = resolved.target
   const support = await structuredAgentSessionHostCapabilityState(
     target,
     BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY
@@ -116,9 +124,10 @@ export async function startWorkspaceAgentSessionWithMessage(
   if (support !== 'supported') {
     return {
       sessionId: params.messageStart.sessionId,
-      messageOutcome: 'refused',
-      reason:
-        support === 'unknown'
+      messageOutcome: replay ? 'unknown' : 'refused',
+      reason: replay
+        ? 'Bot host support is not verified. The earlier submission remains pending.'
+        : support === 'unknown'
           ? 'Bot host support is not verified. Your draft was not sent.'
           : 'This Bot host does not support New chat & send. Update the host first.'
     }
