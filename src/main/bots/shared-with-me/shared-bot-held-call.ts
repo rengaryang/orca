@@ -21,7 +21,7 @@ export async function callHoldingHost(
       return handedOff
     }
   }
-  const local = held.answerHere(entry, link, method, params)
+  const local = await held.answerHere(entry, link, method, params)
   if (local) {
     return local
   }

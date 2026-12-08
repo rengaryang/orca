@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 // The agents shared with this Orca account: found on Orca Cloud, paired over Orca Relay, and reached by
 // the window as hosts of their own. A message to a host that is away is held in Orca Cloud.
 import type { SharedBotHostFailures } from './shared-bot-host-failures'
@@ -146,14 +147,15 @@ export class SharedBotHosts {
   }
 
   views(): SharedBotHostsState['hosts'] {
-    return this.listed().map((entry) =>
-      sharedBotHostView(sharedBotCard(entry, this.shares?.get(entry.shareId)), {
+    return this.listed().map((entry) => ({
+      ...sharedBotHostView(sharedBotCard(entry, this.shares?.get(entry.shareId)), {
         link: this.linkFor(entry).current(),
         accepting: this.offerWaits.connecting(entry.shareId, this.linkFor(entry).current()),
         holds: entry.hostKey !== undefined,
         held: this.held.views(entry)
-      })
-    )
+      }),
+      ...(!SHARED_HOSTS_HOLD_WHILE_AWAY ? { held: this.held.firstViews(entry) } : {})
+    }))
   }
 
   /** The kept shares, but for those the cloud's last answer no longer lists. */
@@ -197,6 +199,7 @@ export class SharedBotHosts {
     if (shares) {
       this.applyMine(shares, read)
     }
+    await this.held.reconcile()
     applied()
     if (shares) {
       await Promise.all(this.store.list().map((entry) => this.advance(entry)))
@@ -220,7 +223,8 @@ export class SharedBotHosts {
     if (ended || !this.entryFor(environmentId)) {
       return ended
     }
-    return SHARED_HOSTS_HOLD_WHILE_AWAY
+    const entry = this.entryFor(environmentId)!
+    return SHARED_HOSTS_HOLD_WHILE_AWAY || this.held.routesFirstMessage(entry, method, params)
       ? this.callHolding(environmentId, method, params, send)
       : null
   }

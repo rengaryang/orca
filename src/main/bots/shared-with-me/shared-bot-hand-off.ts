@@ -25,7 +25,8 @@ export async function handOffSharedBotMessage(
     text: string
     attachments: readonly { name: string; contentBase64: string }[]
     sentAt: number
-  }
+  },
+  beforeCloud?: () => Promise<void>
 ): Promise<HandOffResult> {
   const secretKey = Buffer.from(entry.deviceKey.secretKeyB64, 'base64')
   const { text, attachments } = message
@@ -47,6 +48,7 @@ export async function handOffSharedBotMessage(
   if (sealed.length > MAX_HELD_MESSAGE_CHARS) {
     return { kind: 'too-large' }
   }
+  await beforeCloud?.()
   const answer = await cloud.hold(entry.shareId, {
     v: 1,
     clientMessageId: message.clientMessageId,

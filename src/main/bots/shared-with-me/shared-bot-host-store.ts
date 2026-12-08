@@ -7,32 +7,18 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { BotTeamShareOffer } from '../../../shared/bots/bot-team-share-seal'
 import { BotShareIdSchema, type BotShareAnswered } from '../../../shared/bots/bot-team-shares'
-import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
 import { NODE_PAIRED_E2EE_PRIMITIVES } from '../../../shared/remote-runtime/e2ee/node/paired-e2ee-node-primitives'
 import nacl from 'tweetnacl'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { isMissingFileError } from '../../runtime/rpc/server/pairing/device-registry-corruption'
+import { SharedBotHeldMessage, SharedBotFirstMessageStart } from './shared-bot-held-store-schema'
+export { SharedBotHeldMessage, SharedBotFirstMessageStart } from './shared-bot-held-store-schema'
+import * as durableWrite from './shared-bot-host-durable-write'
 
 export const SHARED_BOT_HOSTS_FILENAME = 'shared-bot-hosts.json'
 
 const Text = lazyZodSchema(() => z.string().min(1))
 const KeyPair = lazyZodSchema(() => z.looseObject({ publicKeyB64: Text, secretKeyB64: Text }))
-
-export const SharedBotHeldMessage = lazyZodSchema(() =>
-  z.looseObject({
-    clientMessageId: Text,
-    chat: z.union([z.looseObject({ sessionId: Text }), z.looseObject({ newChatId: Text })]),
-    // A new chat's session once the host started it: the chat the message lands in.
-    startedAs: Text.optional(),
-    // Kept on this device only, to draw it in its chat and send it again if the host refuses it.
-    // Absent in a store written before held messages kept their words.
-    text: z.string().default(''),
-    // Sealed with it, and kept to send it again.
-    attachments: z.array(z.looseObject({ name: Text, contentBase64: z.string() })).optional(),
-    sentAt: z.number().int().nonnegative()
-  })
-)
-export type SharedBotHeldMessage = z.infer<typeof SharedBotHeldMessage>
 
 const ResumeCredential = lazyZodSchema(() =>
   z.looseObject({
@@ -97,6 +83,7 @@ const SharedBotHostEntry = lazyZodSchema(() =>
     homeWorkspaceId: Text.optional(),
     status: KeptStatus.optional(),
     held: z.array(SharedBotHeldMessage),
+    firstMessageStarts: z.array(SharedBotFirstMessageStart).optional(),
     // Absent in a store from before phones reached shared agents.
     phones: z.array(SharedBotPhone).default([])
   })
@@ -283,6 +270,35 @@ export class SharedBotHostStore {
     this.write([...this.entries.filter((other) => other.shareId !== entry.shareId), entry])
   }
 
+  putDurably(entry: SharedBotHostEntry): Promise<void> {
+    return this.updateDurably(entry.shareId, () => entry)
+  }
+
+  updateDurably(
+    shareId: string,
+    update: (entry: SharedBotHostEntry | undefined) => SharedBotHostEntry
+  ): Promise<void> {
+    const write = this.writes.then(() =>
+      durableWrite.writeSharedBotHostDurably(
+        this.path,
+        {
+          unread: () => this.hasUnread(shareId),
+          entries: () => this.entries,
+          contents: (entries) =>
+            durableWrite.sharedBotHostsContents(entries, this.kept, this.declinedAt.values()),
+          publish: (entries, entry) => {
+            this.entries = entries
+            this.removed.delete(entry.environmentId)
+          }
+        },
+        shareId,
+        update
+      )
+    )
+    this.writes = write.catch(() => {})
+    return write
+  }
+
   /** Keeps the host's status answer with its share; written only when it changed. */
   keepStatus(environmentId: string, status: SharedBotKeptStatus): void {
     const entry = this.entries.find((other) => other.environmentId === environmentId)
@@ -348,17 +364,11 @@ export class SharedBotHostStore {
       return
     }
     this.entries = entries
-    const declined = [...this.declinedAt.values(), ...this.kept.declined]
-    const contents = JSON.stringify(
-      { ...this.kept.top, v: 1, shares: [...entries, ...this.kept.shares], declined },
-      null,
-      2
-    )
-    this.writes = this.writes
-      .then(() => writeSecureFileAsync(this.path, contents))
-      .then(
-        () => undefined,
-        (error: unknown) => console.warn('[shared-agents] could not save shared agents', error)
+    this.writes = this.writes.then(() =>
+      durableWrite.writeSharedBotHostsBestEffort(
+        this.path,
+        durableWrite.sharedBotHostsContents(this.entries, this.kept, this.declinedAt.values())
       )
+    )
   }
 }

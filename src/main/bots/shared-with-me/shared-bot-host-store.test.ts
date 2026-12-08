@@ -75,6 +75,7 @@ describe('the shared agents file a newer Orca wrote', () => {
     store.put({ ...store.get('share-1')!, botName: 'Renamed' })
     store.decline('share-3', 7)
     await store.flushed()
+    await store.putDurably({ ...store.get('share-1')! })
 
     expect(read(dir)).toEqual({
       v: 1,
@@ -160,6 +161,7 @@ describe('the shared agents file a newer Orca wrote', () => {
     )
     store.put(newSharedBotHostEntry(listed))
     await store.flushed()
+    await expect(store.putDurably(newSharedBotHostEntry(listed))).rejects.toThrow('unreadable')
 
     expect(read(dir)).toEqual({ v: 1, shares: [unreadable], declined: [] })
     expect(
@@ -177,6 +179,11 @@ describe('the shared agents file a newer Orca wrote', () => {
     await store.load()
     store.put(newSharedBotHostEntry({ shareId: 's', botId: 'b', botName: 'n', ownerName: 'o' }))
     await store.flushed()
+    await expect(
+      store.putDurably(
+        newSharedBotHostEntry({ shareId: 's', botId: 'b', botName: 'n', ownerName: 'o' })
+      )
+    ).rejects.toThrow('unreadable')
     expect(read(dir)).toEqual(contents)
   })
 })

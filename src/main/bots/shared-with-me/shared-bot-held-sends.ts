@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 // A teammate's messages held in Orca Cloud for a shared agent's host: where a send goes, the held
 // states the cloud reports, and Send again for one the host refused.
 import { UNKNOWN_SHARE_REFUSAL } from '../../../shared/connector-share-contract'
@@ -39,7 +40,8 @@ import {
 } from './shared-bot-held-uploads'
 import type { SharedBotsCloud } from './shared-bots-cloud'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-
+import { SharedBotHeldSessionStarts } from './shared-bot-held-session-start'
+import { SharedBotFirstMessageUploads } from './shared-bot-first-message-uploads'
 // A new chat started live under the id its held messages name, and the session the host gave it.
 const NewChatParams = lazyZodSchema(() => z.looseObject({ newChatId: z.string() }))
 const StartedSession = lazyZodSchema(() => z.looseObject({ sessionId: z.string() }))
@@ -61,6 +63,8 @@ export { sharedBotHeldChat } from '../../../shared/bots/shared-bot-held-routing'
 export class SharedBotHeldSends {
   private states = new Map<string, SharedBotHeldState>()
   private readonly uploads = new SharedBotHeldUploads()
+  private readonly starts: SharedBotHeldSessionStarts
+  private readonly firstUploads = new SharedBotFirstMessageUploads()
   // Cloud reads begun this run, and how many had begun when each message held this run was taken.
   private reads = 0
   private readonly heldAtRead = new Map<string, number>()
@@ -73,7 +77,57 @@ export class SharedBotHeldSends {
       // A message was held: the view changed, and its state is worth reading soon.
       changed: () => void
     }
-  ) {}
+  ) {
+    this.starts = new SharedBotHeldSessionStarts({
+      ...deps,
+      content: (entry, start) =>
+        this.heldContent(start.message.body.blocks, (path) =>
+          this.firstUploads.read(
+            entry.shareId,
+            entry.botId,
+            start.message.clientMessageId,
+            start.messageStart,
+            path
+          )
+        ),
+      accepted: (entry, receipt, paths) => {
+        this.firstUploads.release(
+          entry.shareId,
+          {
+            botId: entry.botId,
+            clientMessageId: receipt.clientMessageId,
+            messageStart: {
+              sessionId: receipt.requestedSessionId,
+              clientOperationId: receipt.clientOperationId
+            }
+          },
+          paths
+        )
+        this.states.set(receipt.clientMessageId, 'waiting')
+        this.heldAtRead.set(receipt.clientMessageId, this.reads)
+        deps.changed()
+      }
+    })
+  }
+
+  routesFirstMessage(entry: SharedBotHostEntry, method: string, params: unknown): boolean {
+    return (
+      ((method === 'bots.session.start' || method === 'bots.session.start.message.query') &&
+        typeof params === 'object' &&
+        params !== null &&
+        ('message' in params || 'messageStart' in params)) ||
+      this.firstUploads.routes(entry.shareId, method, params)
+    )
+  }
+
+  async reconcile(): Promise<void> {
+    await Promise.all(this.deps.store.list().map((entry) => this.starts.reconcile(entry)))
+  }
+
+  firstViews(entry: SharedBotHostEntry): SharedBotHeldView[] {
+    const ids = new Set(entry.firstMessageStarts?.map((row) => row.clientMessageId))
+    return this.views(entry).filter((view) => ids.has(view.clientMessageId))
+  }
 
   /** The cloud's latest word on every held message of the account's shares. */
   applyMine(shares: readonly MineShare[]): void {
@@ -163,15 +217,31 @@ export class SharedBotHeldSends {
    * whose next message will be held (kept here to be sealed into it), or a new chat started while
    * the host is away (a placeholder until its first held message starts it there). Null otherwise.
    */
-  answerHere(
+  async answerHere(
     entry: SharedBotHostEntry,
     link: SharedBotLink,
     method: string,
     params: unknown
-  ): RuntimeRpcResponse<unknown> | null {
-    if (method === 'bots.session.start') {
-      // A start naming a placeholder is its swap to the real chat: only the host answers it, so a
-      // link that dropped meanwhile leaves that placeholder in place rather than minting another.
+  ): Promise<RuntimeRpcResponse<unknown> | null> {
+    if (method === 'bots.session.start' || method === 'bots.session.start.message.query') {
+      if (
+        link !== 'live' &&
+        typeof params === 'object' &&
+        params !== null &&
+        ('message' in params || 'messageStart' in params)
+      ) {
+        return {
+          id: method,
+          ok: true,
+          result: await this.starts.start(
+            entry,
+            params,
+            method === 'bots.session.start.message.query'
+          ),
+          _meta: { runtimeId: entry.environmentId }
+        }
+      }
+      // A placeholder swap belongs to the host; a dropped link must not mint another.
       return SHARED_HOSTS_HOLD_WHILE_AWAY &&
         link !== 'live' &&
         entry.hostKey &&
@@ -183,6 +253,16 @@ export class SharedBotHeldSends {
             _meta: { runtimeId: entry.environmentId }
           }
         : null
+    }
+    const firstUpload = this.firstUploads.call(
+      entry,
+      link,
+      method,
+      params,
+      this.deps.cloud() !== null
+    )
+    if (firstUpload) {
+      return firstUpload
     }
     const sessionId = sessionIdOf(params)
     const keeps =
@@ -280,16 +360,15 @@ export class SharedBotHeldSends {
       })
     }
     if (result.kind === 'held') {
-      const current = this.deps.store.get(entry.shareId) ?? entry
-      this.deps.store.put({
+      this.states.set(result.held.clientMessageId, 'waiting')
+      this.heldAtRead.set(result.held.clientMessageId, this.reads)
+      await this.deps.store.updateDurably(entry.shareId, (current = entry) => ({
         ...current,
         held: [
           ...current.held.filter((held) => held.clientMessageId !== replaces),
           startedAs ? { ...result.held, startedAs } : result.held
         ]
-      })
-      this.states.set(result.held.clientMessageId, 'waiting')
-      this.heldAtRead.set(result.held.clientMessageId, this.reads)
+      }))
       this.deps.changed()
     }
     return result
@@ -297,7 +376,10 @@ export class SharedBotHeldSends {
 
   /** The words and attachments a held message carries; null when a block can't be held (an
    *  attachment already in the host's store, or anything but text and attachments). */
-  private heldContent(blocks: readonly { type: string; text?: string; path?: string }[]): {
+  private heldContent(
+    blocks: readonly { type: string; text?: string; path?: string }[],
+    read = (path: string) => this.uploads.read(path)
+  ): {
     text: string
     attachments: SharedBotHeldAttachment[]
     paths: string[]
@@ -306,8 +388,7 @@ export class SharedBotHeldSends {
     const attachments: SharedBotHeldAttachment[] = []
     const paths: string[] = []
     for (const block of blocks) {
-      const attachment =
-        block.type === 'image-ref' && block.path ? this.uploads.read(block.path) : null
+      const attachment = block.type === 'image-ref' && block.path ? read(block.path) : null
       if (block.type === 'text' && block.text !== undefined) {
         texts.push(block.text)
       } else if (attachment && block.path) {
