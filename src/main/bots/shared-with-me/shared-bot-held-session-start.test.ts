@@ -52,7 +52,7 @@ async function setup(hold?: SharedBotsCloud['hold']) {
   await store.flushed()
   const sealed: string[] = []
   const cloud: SharedBotsCloud = {
-    mine: async () => ({ ok: true, value: { shares: [] } }),
+    mine: async () => ({ ok: true, value: { v: 1, shares: [] } }),
     accept: async () => ({ ok: false, status: 400, error: 'not used', retryAfterMs: null }),
     decline: async () => ({ ok: true, value: { status: 'declined' } }),
     hold: async (shareId, body) => {
@@ -374,6 +374,7 @@ describe('durable offline first-message custody', () => {
       env.cloud.mine = async () => ({
         ok: true,
         value: {
+          v: 1,
           shares: [
             {
               shareId: 'share-1',
