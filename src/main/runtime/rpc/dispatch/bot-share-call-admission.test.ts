@@ -1,8 +1,6 @@
-/* oxlint-disable max-lines */
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { z } from 'zod'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
 import { OWNER_ACTS_FOR, type BotRequestAsker } from '../../../../shared/bots/bot-acts-for'
@@ -45,7 +43,6 @@ import { STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS } from '../methods/str
 import { BOT_METHODS } from '../methods/bots'
 import { STATUS_METHODS } from '../methods/host-management/status'
 import { STRUCTURED_AGENT_SESSION_STATUS_METHODS } from '../methods/structured-sessions/subscriptions/structured-agent-session-status-stream'
-import { STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY } from '../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { makeTestBot } from '../../../bots/bot.test-fixture'
 import { BotItemsStore } from '../../../bots/bot-items-store'
 import type { BotItemRecord } from '../../../bots/bot-items-schema'
@@ -54,6 +51,7 @@ import { BOT_ITEMS_OWNER_METHODS } from '../methods/bots-items-owner-methods'
 import { botPeoplePicker } from '../../../../shared/bots/bot-chat-people'
 import { STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS } from '../methods/structured-sessions/attachments/structured-agent-session-attachments'
 import { STRUCTURED_AGENT_SESSION_RENDERER_CLIENT_CAPABILITIES } from '../../../../shared/agent-session/capabilities/structured-agent-session-renderer-client-capabilities'
+import { streamBotShareStatus } from './bot-share-status-stream.test-support'
 
 const SHARED = { id: 'bot-shared', folderWorkspaceId: 'home-shared' }
 const OTHER = { id: 'bot-other', folderWorkspaceId: 'home-other' }
@@ -337,46 +335,6 @@ async function call(method: string, params: unknown) {
       clientCapabilities: [...STRUCTURED_AGENT_SESSION_RENDERER_CLIENT_CAPABILITIES]
     }
   )
-}
-
-const Session = z.object({ sessionId: z.string() })
-const StatusEvent = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('snapshot'),
-    sessions: z.array(Session),
-    conversationNames: z.array(Session),
-    namingActiveSessionIds: z.array(z.string())
-  }),
-  z.object({ type: z.literal('status'), session: Session })
-])
-
-async function streamStatus(): Promise<string[]> {
-  const streamed: string[] = []
-  await dispatcher.dispatchStreamingObjects(
-    { id: 'r1', authToken: '', method: 'agentSession.subscribeStatus', params: undefined },
-    (response) => {
-      if (response.ok && response.streaming) {
-        const event = StatusEvent.parse(response.result)
-        streamed.push(
-          ...(event.type === 'snapshot'
-            ? [
-                ...event.sessions.map((session) => `snapshot:${session.sessionId}`),
-                ...event.conversationNames.map((note) => `name:${note.sessionId}`),
-                ...event.namingActiveSessionIds.map((sessionId) => `naming:${sessionId}`)
-              ]
-            : [`status:${event.session.sessionId}`])
-        )
-      }
-    },
-    {
-      callerScope: SCOPE,
-      pairedDeviceId: 'share-device',
-      clientKind: 'runtime',
-      clientCapabilities: [STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY],
-      connectionId: 'share-connection'
-    }
-  )
-  return streamed
 }
 
 const errorCode = (response: Awaited<ReturnType<typeof call>>) =>
@@ -760,7 +718,7 @@ describe('the share guard', () => {
 
   it('streams a teammate the status of every chat of the shared agent alone', async () => {
     const theirs = SESSIONS.filter((session) => session.bot === SHARED).map((session) => session.id)
-    expect(await streamStatus()).toEqual([
+    expect(await streamBotShareStatus(dispatcher, SCOPE)).toEqual([
       ...theirs.map((id) => `snapshot:${id}`),
       ...theirs.map((id) => `name:${id}`),
       ...theirs.map((id) => `naming:${id}`),

@@ -11,11 +11,18 @@ import { BotSessionStart } from '../../../../shared/rpc-contract/bots-params'
 import { mintAgentSessionOperationId } from '../../orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { join } from 'node:path'
 
-afterEach(() => vi.unstubAllEnvs())
+const NOW = 1_800_000_000_000
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
+})
 
 // Authority fixture installs only a missing provider executable; first-message custody starts no real provider.
 describe('Bot RPC durable message consumers', () => {
   it('keeps the owner receipt across lost response, settings change, publication failure and reload', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
     const profile = await authorityProfile([])
     vi.stubEnv('ORCA_USER_DATA_PATH', join(root, 'user-data'))
     vi.stubEnv('CODEX_HOME', join(root, 'codex-home'))
@@ -30,7 +37,7 @@ describe('Bot RPC durable message consumers', () => {
       botId: bot.id,
       messageStart: {
         sessionId: 'bot-message-chat',
-        clientOperationId: mintAgentSessionOperationId(Date.now())
+        clientOperationId: mintAgentSessionOperationId(NOW)
       },
       message: {
         clientMessageId: 'bot-first',
@@ -72,7 +79,7 @@ describe('Bot RPC durable message consumers', () => {
       ...params,
       messageStart: {
         sessionId: 'missing-chat',
-        clientOperationId: mintAgentSessionOperationId(Date.now())
+        clientOperationId: mintAgentSessionOperationId(NOW)
       },
       message: { ...params.message, clientMessageId: 'missing-message' }
     })
@@ -111,7 +118,7 @@ describe('Bot RPC durable message consumers', () => {
       ...params,
       messageStart: {
         sessionId: 'teammate-chat',
-        clientOperationId: mintAgentSessionOperationId(Date.now())
+        clientOperationId: mintAgentSessionOperationId(NOW)
       },
       message: { ...params.message, clientMessageId: 'teammate-first' }
     })

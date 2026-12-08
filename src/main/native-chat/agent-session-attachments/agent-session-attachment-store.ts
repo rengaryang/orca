@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines */
 // Per-upload directories preserve original filenames without collisions; atomic commit hides partial bytes.
 
 import { AttachmentUploaderChats } from './agent-session-attachment-uploader-chats'
@@ -9,7 +8,6 @@ import {
 import { readAttachmentPreview } from './agent-session-attachment-preview-read'
 import { readAttachmentTextChunk } from './agent-session-attachment-text-read'
 import type { AttachmentTextRequest } from '../../../shared/attachment-text/attachment-text-source'
-import { createHash, randomUUID } from 'node:crypto'
 import { appendFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -18,16 +16,13 @@ import {
 } from '../../../shared/agent-session/agent-session-attachments'
 import type { RuntimeFilePreviewResult } from '../../../shared/file-content/runtime-file-read'
 import { renameFileWithWindowsRetryAsync } from '../../../shared/file-write/windows-retry-file-operations'
-import {
-  createUploadFolder,
-  removeOwnedUpload,
-  writeContent
-} from './agent-session-attachment-folder-ownership'
+import { createUploadFolder, removeOwnedUpload } from './agent-session-attachment-folder-ownership'
 import { ChunkedUploadRegistry, nextChunkedUploadLength } from './chunked-upload-registry'
 import {
   AGENT_SESSION_ATTACHMENT_PART_FILE,
   parseAgentSessionAttachmentStorePath
 } from './agent-session-attachment-references'
+import { AgentSessionAttachmentContentStore } from './agent-session-attachment-content-store'
 
 const UPLOAD_MAX_CONCURRENT = 8
 const MAX_QUEUED_APPEND_CHUNKS = 8
@@ -50,21 +45,21 @@ export class AgentSessionAttachmentStore {
     onExpire: (upload) => void removeOwnedUpload(upload)
   })
 
-  // Latest content write per folder, and pending writes by file so a re-send queues nothing.
-  private readonly contentWrites = new Map<string, Promise<void>>()
-  private readonly pendingContent = new Set<string>()
   // The chat each upload this launch was made for: it reads its file back before any message claims it
   // (a composer chip's thumbnail), which a shared agent's guard asks the claims for.
   private readonly uploadedFor = new AttachmentUploaderChats()
   private readonly botMessageUploads = new Map<string, Promise<{ uploadId: string }>>()
+  private readonly content: AgentSessionAttachmentContentStore
 
   constructor(
     readonly rootDir: string,
     private readonly options: AgentSessionAttachmentStoreOptions
-  ) {}
+  ) {
+    this.content = new AgentSessionAttachmentContentStore(rootDir)
+  }
 
   isUploadInFlight(uploadId: string): boolean {
-    return this.uploads.has(uploadId) || this.contentWrites.has(uploadId)
+    return this.uploads.has(uploadId) || this.content.isWriting(uploadId)
   }
 
   async startUpload(args: {
@@ -245,71 +240,20 @@ export class AgentSessionAttachmentStore {
     await this.settle(args.uploadId, upload, 'done')
     return { path: finalPath, name: upload.name, byteLength: upload.receivedLength }
   }
-
-  /** Fresh files rely on the sweep's one-hour grace rather than in-flight tracking. */
-  async storeFile(name: string, bytes: Buffer): Promise<string> {
-    return this.storeWith(name, (partPath) => writeFile(partPath, bytes, { flag: 'wx' }))
+  storeFile(name: string, bytes: Buffer): Promise<string> {
+    return this.content.storeFile(name, bytes)
   }
 
-  /** One committed upload whose hidden part file `write` fills, renamed into place; returns its
-   *  path. Not in flight meanwhile: the sweep leaves a folder this new alone for an hour. */
-  async storeWith(name: string, write: (partPath: string) => Promise<void>): Promise<string> {
-    const upload = { uploadDir: join(this.rootDir, randomUUID()), owned: false, part: false }
-    const finalPath = join(upload.uploadDir, sanitizeAgentSessionAttachmentName(name))
-    try {
-      await createUploadFolder(this.rootDir, upload.uploadDir)
-      upload.owned = true
-      upload.part = true
-      const partPath = join(upload.uploadDir, AGENT_SESSION_ATTACHMENT_PART_FILE)
-      await write(partPath)
-      // Rename is the commit: nothing fallible may follow it.
-      await renameFileWithWindowsRetryAsync(partPath, finalPath)
-    } catch (error) {
-      await removeOwnedUpload(upload)
-      throw error
-    }
-    return finalPath
+  storeWith(name: string, write: (partPath: string) => Promise<void>): Promise<string> {
+    return this.content.storeWith(name, write)
   }
 
-  /** Same bytes on the same UTC day, same path, so a re-sent image keeps one file. A reused folder is
-   *  at most a day old, so the sweep cannot have marked it. The write finishes in the background;
-   *  reads of the path wait for it through `whenWritten`. */
   storeContent(bytes: Buffer, extension: string): string {
-    const day = Math.floor(Date.now() / (24 * 60 * 60 * 1000))
-    const digest = createHash('sha256').update(bytes).update(`:${day}`).digest('hex')
-    const uploadId = [
-      digest.slice(0, 8),
-      digest.slice(8, 12),
-      digest.slice(12, 16),
-      digest.slice(16, 20),
-      digest.slice(20, 32)
-    ].join('-')
-    const uploadDir = join(this.rootDir, uploadId)
-    const path = join(uploadDir, `image${extension}`)
-    if (this.pendingContent.has(path)) {
-      return path
-    }
-    // One write per folder at a time: concurrent ones would share its part file.
-    const written = (this.contentWrites.get(uploadId) ?? Promise.resolve())
-      .then(() => writeContent(uploadDir, path, bytes))
-      // Once more, in case a sweep removed a crash-left part folder mid-write.
-      .catch(() => writeContent(uploadDir, path, bytes))
-      .catch(() => {})
-    this.contentWrites.set(uploadId, written)
-    this.pendingContent.add(path)
-    void written.then(() => {
-      this.pendingContent.delete(path)
-      if (this.contentWrites.get(uploadId) === written) {
-        this.contentWrites.delete(uploadId)
-      }
-    })
-    return path
+    return this.content.storeContent(bytes, extension)
   }
 
-  /** Settles once a pending `storeContent` write of this store path has finished or failed. */
-  async whenWritten(filePath: string): Promise<void> {
-    const uploadId = parseAgentSessionAttachmentStorePath(this.rootDir, filePath)?.uploadId
-    await (uploadId ? this.contentWrites.get(uploadId) : undefined)
+  whenWritten(filePath: string): Promise<void> {
+    return this.content.whenWritten(filePath)
   }
 
   async abortUpload(args: OwnedUpload): Promise<{ aborted: true }> {

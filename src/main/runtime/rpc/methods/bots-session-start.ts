@@ -3,11 +3,13 @@ import type { BotSessionStartMessageOutcome } from '../../../../shared/bots/bot-
 import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
 import { botOnAgent, startBotSession } from '../../../bots/bot-chat-session'
 import { botShareScopeOf } from '../../../bots/team-share/bot-share-chats'
-import { startBotShareMessageSession } from '../../../bots/team-share/bot-share-session-start'
+import {
+  startBotShareMessageSession,
+  botShareMessageStartInput
+} from '../../../bots/team-share/bot-share-session-start'
 import { hostOffersNewChatAgent } from './bots-agent-choices'
 import type { RpcContext } from '../core'
 import { runKeyedSerializedOperation } from '../../../../shared/concurrency/keyed-serialized-operations'
-import { botShareMessageStartInput } from '../../../bots/team-share/bot-share-session-start'
 import { botSessionMessageIntent } from '../../../bots/bot-session-message-intent'
 import { botSessionMessageReceipt } from '../../../bots/bot-session-message-receipt'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
