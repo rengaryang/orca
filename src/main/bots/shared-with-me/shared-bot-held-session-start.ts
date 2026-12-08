@@ -52,12 +52,34 @@ export class SharedBotHeldSessionStarts {
       return false
     }
     const message = BotSessionStartMessage.safeParse(params.message)
+    if (!message.success) {
+      return false
+    }
+    const current = this.deps.store.get(entry.shareId)
+    if (
+      current?.firstMessageStarts?.some(
+        (row) => row.clientMessageId === message.data.clientMessageId
+      )
+    ) {
+      return true
+    }
+    const identity =
+      'messageStart' in params
+        ? BotSessionStartMessageIdentity.safeParse(params.messageStart)
+        : null
     return (
-      message.success &&
-      (this.deps.store
-        .get(entry.shareId)
-        ?.firstMessageStarts?.some((row) => row.clientMessageId === message.data.clientMessageId) ??
-        false)
+      identity?.success === true &&
+      current?.firstMessageUploads?.some(
+        (row) =>
+          row.path !== undefined &&
+          row.owner.botId === entry.botId &&
+          row.owner.clientMessageId === message.data.clientMessageId &&
+          row.owner.messageStart.sessionId === identity.data.sessionId &&
+          row.owner.messageStart.clientOperationId === identity.data.clientOperationId &&
+          message.data.body.blocks.some(
+            (block) => block.type === 'image-ref' && block.path === row.path
+          )
+      ) === true
     )
   }
 

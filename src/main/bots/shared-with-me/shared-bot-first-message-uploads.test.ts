@@ -162,7 +162,27 @@ it('passes new live owner uploads through the service and finishes offline-owned
     expect(commit?.ok && (commit.result as { path: string }).path).toBe(
       `shared-held-attachment:${uploadId}`
     )
-    await call('agentSessionAttachment.uploadAbort', { uploadId })
+    const path = commit?.ok && (commit.result as { path: string }).path
+    const first = {
+      botId: owner.botId,
+      messageStart: owner.messageStart,
+      message: {
+        clientMessageId: owner.clientMessageId,
+        body: { kind: 'message', role: 'user', blocks: [{ type: 'image-ref', path }] }
+      }
+    }
+    const accepted = await call('bots.session.start', first)
+    expect(accepted?.ok && (accepted.result as { messageOutcome: string }).messageOutcome).toBe(
+      'accepted'
+    )
+    const repeated = await call('bots.session.start', first)
+    expect(repeated).toEqual(accepted)
+    const reopened = new SharedBotHostStore(dir)
+    await reopened.load()
+    expect(reopened.get('share')?.held).toHaveLength(1)
+    expect(reopened.get('share')?.held[0]?.attachments).toEqual([
+      { name: 'image.png', contentBase64: 'AP+A' }
+    ])
     expect(sent).toEqual(['agentSessionAttachment.uploadStart'])
   } finally {
     service.stop()
