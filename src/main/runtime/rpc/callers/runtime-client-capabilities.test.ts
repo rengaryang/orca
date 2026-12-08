@@ -4,6 +4,7 @@ import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/
 import { remoteRuntimeClientCapabilities } from '../../../../shared/remote-runtime/remote-runtime-client-capabilities'
 import { ClientCapabilitiesUpdate } from '../../../../shared/rpc-contract/host-management/runtime-client-capabilities-params'
 import { parseRuntimeClientCapabilities } from './runtime-client-capabilities'
+import { BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY } from '../../../../shared/bots/bot-session-start-message'
 
 describe('parseRuntimeClientCapabilities', () => {
   it('keeps every claim of the desktop browser bridge attach stream', () => {
@@ -15,6 +16,15 @@ describe('parseRuntimeClientCapabilities', () => {
 
     expect(parseRuntimeClientCapabilities(sent)).toEqual(sent)
     expect(ClientCapabilitiesUpdate.safeParse({ clientCapabilities: sent }).success).toBe(true)
+  })
+
+  it('advertises Bot message starts over the real desktop remote transport', () => {
+    const sent = remoteRuntimeClientCapabilities(ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES)
+
+    expect(sent).toContain(BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY)
+    expect(parseRuntimeClientCapabilities(sent)).toContain(
+      BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY
+    )
   })
 
   it('claims nothing for a list over the bound', () => {

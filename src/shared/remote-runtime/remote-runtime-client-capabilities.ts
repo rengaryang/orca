@@ -32,6 +32,7 @@ import {
   BOTS_ITEM_WAITING_CAPABILITY,
   BOTS_PERSISTENT_NEEDS_YOU_CAPABILITY
 } from '../bot-runtime-capabilities'
+import { BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY } from '../bots/bot-session-start-message'
 import {
   COMPRESSED_FRAMES_CLIENT_CAPABILITY,
   compressedFramesDisabled
@@ -68,6 +69,7 @@ export function remoteRuntimeClientCapabilities(
       ITEM_WAIT_ENDED_CAPABILITY,
       // Draws items' reassigned events on paired desktop/CLI; mobile gates separately until supported.
       BOTS_ITEM_REASSIGN_CAPABILITY,
+      BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY,
       // Switch point: every desktop socket, browser hosting's included, leaves the unread flag to
       // a host that raises it.
       ...(ORCA_SIDEBAR_INPUTS_IS_MAIN ? [WORKSPACE_UNREAD_HOST_RAISES_CAPABILITY] : []),
