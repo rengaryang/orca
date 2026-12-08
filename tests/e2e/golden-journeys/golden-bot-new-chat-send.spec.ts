@@ -43,6 +43,7 @@ test('running Bot New chat & send preserves the source and sends text/image to s
       ...seed,
       settings: {
         ...seed.settings,
+        uiLanguage: 'en',
         botsEnabled: true,
         nativeChatProviders: { pi: true },
         defaultTuiAgent: 'pi',
@@ -75,6 +76,7 @@ test('running Bot New chat & send preserves the source and sends text/image to s
       isolation
     )
     const page = await app.firstWindow()
+    await page.waitForFunction(() => window.__store !== undefined)
     await waitForSessionReady(page)
     await page.setViewportSize({ width: 1280, height: 900 })
     const cdp = await page.context().newCDPSession(page)
@@ -170,12 +172,13 @@ test('running Bot New chat & send preserves the source and sends text/image to s
       )
     )
     await next.getByRole('textbox').fill('seeded image in another chat')
-    const chooser = page.waitForEvent('filechooser')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filePath] })
+    }, image)
     await next
       .getByRole('button', { name: /attach/i })
       .first()
       .click()
-    await (await chooser).setFiles(image)
     await expect(next.getByRole('button', { name: 'New chat & send', exact: true })).toBeEnabled()
     await shot('running-image')
     await next.getByRole('button', { name: 'New chat & send', exact: true }).click()

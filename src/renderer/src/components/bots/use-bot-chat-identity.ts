@@ -13,6 +13,7 @@ import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { botOwnsChatSession } from '../../../../shared/bots/bot-chat-identity'
 import { selectFolderWorkspaceOnHost } from '../../store/folder-workspaces/folder-workspace-record-index'
+import { useBotChatTree } from './use-bot-chat-tree'
 
 export type BotChatIdentity = {
   showName?: boolean
@@ -45,14 +46,16 @@ export function useBotChatIdentity(
     listed && folderId ? selectFolderWorkspaceOnHost(state, folderId, hostId) : undefined
   )
   const bots = useBots(enabled && workspace !== undefined)
-  return (
-    bots.find(
-      (bot) =>
-        bot.hostId === hostId &&
-        bot.folderWorkspaceId === workspace?.id &&
-        botOwnsChatSession(bot, sessionId, workspace.externalConversations)
-    ) ?? null
-  )
+  const candidate =
+    bots.find((bot) => bot.hostId === hostId && bot.folderWorkspaceId === workspace?.id) ?? null
+  const tree = useBotChatTree(candidate)
+  return candidate &&
+    (botOwnsChatSession(candidate, sessionId, workspace?.externalConversations) ||
+      (sessionId !== null &&
+        tree.state === 'ready' &&
+        tree.chats.some((chat) => chat.chatId === sessionId)))
+    ? candidate
+    : null
 }
 
 export function useBotChatOwner(

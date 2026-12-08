@@ -43,6 +43,9 @@ vi.mock('@/lib/agent-session/open/activate-ai-vault-structured-session', () => (
   activateAiVaultStructuredSession: rpc.activate
 }))
 vi.mock('@/lib/bot-catalog', () => ({ refreshBotHost: vi.fn(async () => {}) }))
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: vi.fn(async () => ({ chats: [{ chatId: 'shared-new-admitted' }] }))
+}))
 
 const source = 'agent-session:query-prefix-source'
 const bot: Bot = {
