@@ -1,3 +1,4 @@
+# Refresh fork workflow registration without changing execution semantics.
 name: Headless Node server
 
 on:
