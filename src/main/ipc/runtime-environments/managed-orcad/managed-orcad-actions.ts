@@ -1,3 +1,4 @@
+import { getManagedOrcadStopDiagnostics } from '../../../managed-server/lifecycle/orcad-managed-stop-diagnostics-action'
 import {
   cancelManagedOrcadStop,
   forgetManagedOrcadEnvironment,
@@ -60,6 +61,7 @@ export function createManagedOrcadActions(
   return {
     status: (selector, options) =>
       getManagedOrcadRuntimeStatus(userDataPath(), selector, undefined, options),
+    stopDiagnostics: (selector) => getManagedOrcadStopDiagnostics(userDataPath(), selector),
     update: (selector, force, pastLiveTerminals, endInProcessTerminals) =>
       asExplicitServerAction(userDataPath(), selector, async () => {
         const result = await updateManagedOrcadEnvironment(userDataPath(), {

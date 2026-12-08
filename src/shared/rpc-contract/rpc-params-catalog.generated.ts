@@ -2074,6 +2074,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'managedServer.rollback': ManagedServerSelector,
   'managedServer.status': ManagedServerStatus,
   'managedServer.stop': ManagedServerSelector,
+  'managedServer.stopDiagnostics': ManagedServerSelector,
   'managedServer.update': ManagedServerUpdate,
   'markdown.readTab': ReadMarkdownTab,
   'markdown.saveTab': SaveMarkdownTab,

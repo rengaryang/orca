@@ -42,6 +42,7 @@ function createLazyManagedServerActions(
   }
   return {
     status: async (selector, options) => (await load()).status(selector, options),
+    stopDiagnostics: async (selector) => (await load()).stopDiagnostics(selector),
     update: async (selector, force, pastLiveTerminals, endInProcessTerminals) =>
       (await load()).update(selector, force, pastLiveTerminals, endInProcessTerminals),
     rollback: async (selector) => (await load()).rollback(selector),

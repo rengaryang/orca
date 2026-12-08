@@ -10,9 +10,13 @@ export const MANAGED_SERVER_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['environment', 'status'],
     summary: 'Show a managed Orca server’s active version, terminals and pending work',
-    usage: 'orca environment status --environment <selector> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'environment'],
-    notes: [SELECTOR_NOTE, DESKTOP_NOTE],
+    usage: 'orca environment status --environment <selector> [--stop-diagnostics] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'environment', 'stop-diagnostics'],
+    notes: [
+      SELECTOR_NOTE,
+      DESKTOP_NOTE,
+      '--stop-diagnostics reads managed PID, readiness, data-root owner and activation fence evidence; it never sends a stop.'
+    ],
     examples: ['orca environment status --environment build-box']
   },
   {
