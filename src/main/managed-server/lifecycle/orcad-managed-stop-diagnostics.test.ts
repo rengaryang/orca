@@ -181,18 +181,27 @@ it.skipIf(process.platform === 'win32')(
       bindHost: '127.0.0.1',
       port: 0
     }
+    writeFileSync(join(profile, 'instance.lock'), JSON.stringify({ pid: process.pid }))
+    writeFileSync(join(profile, 'orca-runtime.json'), JSON.stringify({ pid: process.pid + 100000 }))
     for (const injection of [
       'original_read=os.read\ndef short_read(fd,n):\n return original_read(fd,max(0,n-2))\nos.read=short_read',
       'original_read=os.read\ndef racing_read(fd,n):\n data=original_read(fd,n)\n os.utime(paths[2],ns=(1,1))\n return data\nos.read=racing_read',
-      'calls=0\ndef concurrent_start(n,s):\n global calls\n calls+=1\n if calls==1: raise ProcessLookupError()\nos.kill=concurrent_start'
+      'calls=0\ndef concurrent_start(n,s):\n global calls\n calls+=1\n if calls==1: raise ProcessLookupError()\nos.kill=concurrent_start',
+      `original_kill=os.kill\ndef owner_exit(n,s):\n if n==process_pid and owner_exit.calls>0: raise ProcessLookupError()\n owner_exit.calls+=1\n return original_kill(n,s)\nowner_exit.calls=0\nprocess_pid=${process.pid}\nos.kill=owner_exit`,
+      `original_kill=os.kill\ndef pid_reuse(n,s):\n if n==reuse_pid:\n  pid_reuse.reuse_calls+=1\n  return None if pid_reuse.reuse_calls>1 else (_ for _ in ()).throw(ProcessLookupError())\n return original_kill(n,s)\npid_reuse.reuse_calls=0\nreuse_pid=${process.pid + 100000}\nos.kill=pid_reuse`
     ]) {
       writeFileSync(join(slot, '.orcad-pid'), `${process.pid}\n`)
       fault.python = injection
       const result = await readManagedOrcadStopDiagnostics(options, slot)
       expect(result.exitConfirmed).toBe(false)
       expect(result.observationOnly).toBe(true)
-      if (injection.includes('concurrent_start')) {
+      if (injection.includes('concurrent_start') || injection.includes('owner_exit')) {
         expect(result.liveness).toBe('UNKNOWN')
+      }
+      if (injection.includes('pid_reuse')) {
+        expect(result.dataRootOwner).toBe('unverifiable')
+        expect(result.ownerPid).toBeNull()
+        expect(result.activationFence).toBe('unverifiable')
       }
     }
     fault.python = ''

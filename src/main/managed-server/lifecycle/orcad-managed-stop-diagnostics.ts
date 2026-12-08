@@ -6,6 +6,7 @@ import type { OrcadSlotOptions } from '../activation/orcad-recovery-slot'
 import { orcadActivationFenceLockDir } from '../activation/orcad-activation-transaction'
 import { ORCAD_LOCK_FILE_NAME } from '../../orcad/instance-lock/orcad-instance-lock'
 import { PRIMARY_RUNTIME_METADATA_FILE } from '../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
+import { ORCAD_READINESS_MAX_BYTES } from '../install/orcad-remote-host-support'
 
 const UNKNOWN: OrcadManagedStopDiagnostics = {
   observationOnly: true,
@@ -63,7 +64,7 @@ def alive(n):
  except ProcessLookupError: return 'DEAD'
  except OSError: return 'UNKNOWN'
 def snapshot():
- return [read(p,64 if i==0 else 65536) for i,p in enumerate(paths[2:])]
+ return [read(p,(64,${ORCAD_READINESS_MAX_BYTES},0,65536,65536,0)[i]) if i not in (2,5) else (('absent',None,None) if not os.path.lexists(p) else ('read',None,None) if os.path.isfile(p) and not os.path.islink(p) else ('unknown',None,None)) for i,p in enumerate(paths[2:])]
 root=directory(paths[0]);profile=directory(paths[1])
 result={'observationOnly':True,'unavailableReason':None,'recordedPid':None,'readinessPid':None,'readiness':'unreadable','runtimeSelection':'selected','stopRequest':'unverifiable','liveness':'UNKNOWN','dataRootOwner':'unverifiable','ownerPid':None,'activationFence':'unverifiable','exitConfirmed':False,'stopAdmission':'readiness-unverifiable'}
 if root is not None and profile is not None:
@@ -79,19 +80,21 @@ if root is not None and profile is not None:
  result['stopRequest']='absent' if first[2][0]=='absent' else 'present' if first[2][0]=='read' else 'unverifiable'
  owners=[]
  for entry in first[3:5]:
-  if entry[0]=='absent':owners.append(('clear',None));continue
+  if entry[0]=='absent':owners.append(('clear',None,None));continue
   try:
    n=pid(json.loads(entry[1]).get('pid'));state=alive(n)
-   owners.append(('live',n) if state=='LIVE' else ('clear',None) if state=='DEAD' else ('unverifiable',None))
-  except (ValueError,TypeError,AttributeError):owners.append(('unverifiable',None))
+   owners.append(('live',n,state) if state=='LIVE' else ('clear',n,state) if state=='DEAD' else ('unverifiable',n,state))
+  except (ValueError,TypeError,AttributeError):owners.append(('unverifiable',None,None))
+ owner_states=[o[2] for o in owners]
  result['dataRootOwner']='live' if any(o[0]=='live' for o in owners) else 'clear' if all(o[0]=='clear' for o in owners) else 'unverifiable'
  result['ownerPid']=next((o[1] for o in owners if o[0]=='live'),None)
  result['activationFence']='open' if first[5][0]=='absent' else 'held'
  second=snapshot()
  stable=first==second and root==directory(paths[0]) and profile==directory(paths[1]) and live==alive(p)
+ owner_stable=owner_states==[alive(o[1]) if o[1] is not None else None for o in owners]
  stable=stable and identity(interpreter)==identity(os.lstat('/usr/bin/python3'))
- if stable:result['liveness']=live
- else:result['dataRootOwner']='unverifiable';result['activationFence']='unverifiable'
+ if stable and owner_stable:result['liveness']=live
+ else:result['dataRootOwner']='unverifiable';result['ownerPid']=None;result['activationFence']='unverifiable'
  if result['readiness']=='ready':result['stopAdmission']='pid-readiness-agree' if p==result['readinessPid'] else 'pid-readiness-mismatch'
 # Observational evidence is not an admission fence; never authorize snapshot/start from diagnostics.
 print(json.dumps(result))
