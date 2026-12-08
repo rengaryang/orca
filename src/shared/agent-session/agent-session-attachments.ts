@@ -1,6 +1,7 @@
 // The execution host owns chat attachments; paired clients upload bytes, local pastes write in place, and agents receive only host paths.
 
 import type { ImportSkipReason } from '../file-import/filesystem-import-result'
+import type { BotSessionStartAttachmentOwner } from '../bots/bot-session-start-message'
 
 /** Host userData store name; clients recognize stored paths without a round trip. */
 export const AGENT_SESSION_ATTACHMENTS_DIR_NAME = 'agent-session-attachments'
@@ -138,6 +139,7 @@ export type AgentSessionAttachmentUploadTarget = {
   pipelinedChunks?: boolean
   /** True only when the host advertises `agent-session.attachment-upload-stream.v1`. */
   streamedUpload?: boolean
+  botMessageOwner?: BotSessionStartAttachmentOwner
 }
 
 /** Item composers keep the same upload target as their pending files when the bot changes chats. */

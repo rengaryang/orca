@@ -16,6 +16,10 @@ import { botLookAround, patchLookAround } from '../bots/bot-look-around'
 import { withBotOfferAnswer } from '../bots/bot-offer-answers'
 import { type BotCancelledWait, withBotCancelledWait } from '../bots/bot-cancelled-waits'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
+import {
+  BotSessionStartMessage,
+  BotSessionStartMessageIdentity
+} from '../bots/bot-session-start-message'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
 
 export * from './bots-lifecycle-params'
@@ -134,9 +138,23 @@ export const BotRoster = lazyZodSchema(() =>
 export const BotSessionStart = lazyZodSchema(() =>
   BotChat.extend({
     agent: z.enum(BOT_AGENTS).optional(),
-    newChatId: z.string().min(1).max(128).optional()
+    newChatId: z.string().min(1).max(128).optional(),
+    message: BotSessionStartMessage.optional(),
+    messageStart: BotSessionStartMessageIdentity.optional()
+  }).superRefine((value, ctx) => {
+    if (Boolean(value.message) !== Boolean(value.messageStart)) {
+      ctx.addIssue({ code: 'custom', message: 'message and messageStart are required together' })
+    }
   })
 )
+
+export const BotSessionStartMessageQuery = lazyZodSchema(() =>
+  BotSessionStart.refine(
+    (value) => Boolean(value.message && value.messageStart),
+    'message start identity required'
+  )
+)
+export type BotSessionStartMessageQueryParams = z.infer<typeof BotSessionStartMessageQuery>
 
 /** The owner handed the bot a workspace, already moved under its home: Orca tells the bot in its Home
  *  (a bot just made for it) or in a new chat. */

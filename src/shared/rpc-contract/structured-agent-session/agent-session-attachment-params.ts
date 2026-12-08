@@ -7,6 +7,10 @@ import {
 } from '../../agent-session/agent-session-attachments'
 import { isValidBase64 } from '../clipboard/clipboard-params'
 import { Identifier, SessionId } from './structured-agent-session-identifiers'
+import {
+  BotSessionStartAttachmentOwnerSchema,
+  botSessionStartAttachmentOwnerMatchesSession
+} from '../../bots/bot-session-start-message'
 
 const UploadId = lazyZodSchema(() => Identifier('Invalid upload id', 128))
 
@@ -21,7 +25,18 @@ const attachmentUploadFile = () => ({
 
 export const AttachmentUploadStartParams = lazyZodSchema(() =>
   z.union([
-    z.strictObject({ sessionId: SessionId, ...attachmentUploadFile() }),
+    z
+      .strictObject({
+        sessionId: SessionId,
+        botMessageOwner: BotSessionStartAttachmentOwnerSchema.optional(),
+        ...attachmentUploadFile()
+      })
+      .refine(
+        (value) =>
+          !value.botMessageOwner ||
+          botSessionStartAttachmentOwnerMatchesSession(value.botMessageOwner, value.sessionId),
+        'Bot message owner must name the upload session'
+      ),
     z.strictObject({ item: z.uuid(), ...attachmentUploadFile() })
   ])
 )
