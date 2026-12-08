@@ -22,13 +22,11 @@ export async function advanceSharedBotHost(
   }
   const step = nextPairingStep(entry, share, deps.now())
   if (step.kind === 'accept') {
-    const answer = await deps
-      .cloud()
-      ?.accept(entry.shareId, {
-        v: 1,
-        devicePublicKey: entry.deviceKey.publicKeyB64,
-        sealKey: entry.sealKey.publicKeyB64
-      })
+    const answer = await deps.cloud()?.accept(entry.shareId, {
+      v: 1,
+      devicePublicKey: entry.deviceKey.publicKeyB64,
+      sealKey: entry.sealKey.publicKeyB64
+    })
     if (answer?.ok) {
       deps.store.put({ ...(deps.store.get(entry.shareId) ?? entry), acceptedAt: deps.now() })
       deps.accepted(entry)
