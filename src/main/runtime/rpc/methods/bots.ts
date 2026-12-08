@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines */
 import { SHARE_BY_BOT, SHARE_SCOPED } from '../../../../shared/bots/bot-share-rpc-methods'
 import {
   BotActivityRead,
@@ -7,6 +8,7 @@ import {
   BotDelete,
   BotRoster,
   BotSessionStart,
+  BotSessionStartMessageQuery,
   BotSkillProjectsScan,
   BotUpdate,
   type BotChatResetParams
@@ -50,6 +52,7 @@ import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-d
 import { botShareScopeOf, emptyChatReusableBy } from '../../../bots/team-share/bot-share-chats'
 import { startBotShareSession } from '../../../bots/team-share/bot-share-session-start'
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
+import { startBotMessageSession, queryBotMessageSession } from './bots-session-start'
 
 /** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */
 async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
@@ -283,12 +286,22 @@ export const BOT_METHODS = [
     handler: newHomeChat
   }),
   defineMethod({
+    name: 'bots.session.start.message.query',
+    permission: 'workspace',
+    share: SHARE_BY_BOT,
+    params: BotSessionStartMessageQuery,
+    handler: queryBotMessageSession
+  }),
+  defineMethod({
     // A new conversation beside the Chat, started the way the bot's thread sessions are.
     name: 'bots.session.start',
     permission: 'workspace',
     share: SHARE_BY_BOT,
     params: BotSessionStart,
     handler: async (params, context) => {
+      if (params.message) {
+        return startBotMessageSession(params, context)
+      }
       const { runtime } = context
       runtime.bots.assertEnabled()
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)

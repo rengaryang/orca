@@ -275,6 +275,7 @@ import {
   BotRoster,
   BotRunSendAgainParams,
   BotSessionStart,
+  BotSessionStartMessageQuery,
   BotTakeOverParams
 } from './bots-params'
 import {
@@ -1508,6 +1509,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,
   'bots.session.start': BotSessionStart,
+  'bots.session.start.message.query': BotSessionStartMessageQuery,
   'bots.share.prepare': BotSharePrepare,
   'bots.share.publish': BotSharePublish,
   'bots.share.review': BotShareReviewParams,

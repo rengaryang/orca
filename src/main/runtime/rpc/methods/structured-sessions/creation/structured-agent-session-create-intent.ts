@@ -17,7 +17,14 @@ export function structuredAgentSessionCreateIntentFingerprint(params: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   userConversationName?: string
+  intentFingerprint?: string
 }): string {
+  if (params.intentFingerprint !== undefined) {
+    if (!/^[a-f0-9]{64}$/.test(params.intentFingerprint)) {
+      throw new Error('invalid_create_intent_fingerprint')
+    }
+    return params.intentFingerprint
+  }
   return computeAgentSessionPayloadFingerprint({
     method: 'agentSession.create',
     sessionId: params.envelope.sessionId,

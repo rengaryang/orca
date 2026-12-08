@@ -301,6 +301,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   firstMessage?: StructuredAgentSessionFirstMessage
   signal?: AbortSignal
   userConversationName?: string
+  intentFingerprint?: string
   beforeFirstMessage?: () => void | Promise<void>
   beforeDelivery?: () => boolean
 }): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {

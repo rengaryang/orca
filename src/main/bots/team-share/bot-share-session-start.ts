@@ -10,6 +10,48 @@ import { botShareAsker, emptyChatReusableBy } from './bot-share-chats'
 import { openBotShareNewChat } from './bot-share-new-chats'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import { teammateTabListKey } from './teammate-rules'
+import type {
+  BotSessionStartMessageParams,
+  BotSessionStartMessageOutcome
+} from '../../../shared/bots/bot-session-start-message'
+import type { BotSessionStart } from '../bot-session-start'
+
+export function botShareMessageStartInput(
+  bot: Bot,
+  scope: BotShareCallerScope,
+  input: BotSessionStartMessageParams
+): BotSessionStart & { messageStart: NonNullable<BotSessionStart['messageStart']> } {
+  const viewer = scope.viewedBy
+  const actsFor = scope.viewsOwnerList
+    ? { actsFor: [botShareAsker(bot, scope)], listHolder: 'owner' }
+    : viewer
+      ? {
+          actsFor:
+            viewer === 'owner'
+              ? [...OWNER_ACTS_FOR]
+              : [botShareAsker(bot, { ...scope, ...viewer })],
+          listHolder: teammateTabListKey(scope)
+        }
+      : { actsFor: [botShareAsker(bot, scope)] }
+  return {
+    actsFor,
+    sessionId: input.messageStart.sessionId,
+    message: input.message,
+    messageStart: {
+      clientOperationId: input.messageStart.clientOperationId,
+      callerKey: `bot-message:${JSON.stringify([bot.id, scope.accountId, scope.viewedBy ?? null, scope.viewsOwnerList ?? false])}`
+    }
+  }
+}
+
+export function startBotShareMessageSession(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  scope: BotShareCallerScope,
+  input: BotSessionStartMessageParams
+): Promise<BotSessionStartMessageOutcome> {
+  return startBotSession(runtime, bot, botShareMessageStartInput(bot, scope, input))
+}
 
 export async function startBotShareSession(
   runtime: OrcaRuntimeService,

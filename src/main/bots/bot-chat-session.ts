@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines */
 // An agent's sessions are native chats in its home folder; each person it works with has one ongoing
 // Home Chat: the owner's, shared with its direct messages, and one per teammate it is shared with.
 import { opensHostTab } from '../../shared/bots/bot-acts-for'
@@ -50,6 +51,14 @@ import {
   type BotSessionTabHost
 } from './bot-session-tab-show'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
+import type { BotSessionStartMessageOutcome } from '../../shared/bots/bot-session-start-message'
+import { botSessionMessageReceipt } from './bot-session-message-receipt'
+import { structuredAgentSessionCreateIntentFingerprint } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create-intent'
+import type {
+  AgentSessionAttachResult,
+  AgentSessionMutationResult
+} from '../../shared/agent-session/agent-session-wire'
+import { botSessionMessageIntent } from './bot-session-message-intent'
 
 export type BotChatHost = StructuredAgentTurnHost &
   BotHomeHost &
@@ -232,13 +241,49 @@ export function botWorkspaceSelector(bot: Pick<Bot, 'folderWorkspaceId'>): strin
  *  model, options and permission override, if any); the launch adds the preamble. With `message`, that message starts it,
  *  under the caller's id so its turn can be found. A `background` one (a thread's or a run's) gets no
  *  tab; it waits in the bot's Activity. Nor does one a teammate started (`opensHostTab`). */
+export function startBotSession(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  input: BotSessionStart & { messageStart: NonNullable<BotSessionStart['messageStart']> }
+): Promise<BotSessionStartMessageOutcome>
+export function startBotSession(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  input: BotSessionStart
+): Promise<string>
 export async function startBotSession(
   runtime: OrcaRuntimeService,
   bot: Bot,
   input: BotSessionStart
-): Promise<string> {
+): Promise<string | BotSessionStartMessageOutcome> {
   const sessionId = input.sessionId ?? randomUUID()
-  if (input.actsFor) {
+  const intentFingerprint =
+    input.messageStart && input.message ? botSessionMessageIntent(bot, sessionId, input) : undefined
+  if (input.messageStart && input.message && intentFingerprint) {
+    const installed = await botStructuredHost(runtime)()
+    const receipt = await installed.deps.store.readCommandReceipt(
+      { kind: 'global' },
+      input.message.clientMessageId
+    )
+    if (
+      installed.deps.store.getOperationRow(
+        input.messageStart.callerKey,
+        input.messageStart.clientOperationId
+      ) ||
+      receipt.verdict !== 'absent'
+    ) {
+      return botSessionMessageReceipt(installed, {
+        sessionId,
+        ...input.messageStart,
+        clientMessageId: input.message.clientMessageId,
+        fingerprint: intentFingerprint
+      })
+    }
+    if (installed.deps.store.getConversation(sessionId)) {
+      return { sessionId, messageOutcome: 'refused', reason: 'session_already_exists' }
+    }
+  }
+  if (input.actsFor && !runtime.getOrchestrationDb().getBotConversationActsFor(sessionId)) {
     runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
   }
   const permissionMode = bot.permissionMode && newChatPermissionMode(bot.agent, bot.permissionMode)
@@ -264,20 +309,21 @@ export async function startBotSession(
     !opensHostTab(input.actsFor?.actsFor)
       ? createBackgroundStructuredAgentSession
       : createStructuredAgentSessionForWorktree
-  const created = await create({
+  const createArgs = {
     runtime,
     ensureHost: host,
-    caller: { callerKey: `bot:${bot.id}` },
+    caller: { callerKey: input.messageStart?.callerKey ?? `bot:${bot.id}` },
     envelope: {
       sessionId,
-      clientOperationId: mintAgentSessionOperationId(Date.now()),
+      clientOperationId:
+        input.messageStart?.clientOperationId ?? mintAgentSessionOperationId(Date.now()),
       expectedRuntimeFence: null,
       payloadFingerprint: ''
     },
     worktree: botWorkspaceSelector(bot),
     agent: bot.agent,
     // Whom it acts for names its tab's person; background work has none.
-    person: input.background ? 'no-one' : actsForTabPerson(bot, input.actsFor.actsFor),
+    person: input.background ? ('no-one' as const) : actsForTabPerson(bot, input.actsFor.actsFor),
     // A picked model replaces the default selection, so a default effort for another model never rides along.
     // Background work always replaces it: the chat defaults hold the owner's last pick in any chat.
     ...(launch.model || input.background
@@ -288,16 +334,46 @@ export async function startBotSession(
       ? {
           firstMessage: {
             clientMessageId: input.message.clientMessageId,
-            body: botMessageBody(input.message.text, input.message.run)
+            body:
+              'body' in input.message
+                ? input.message.body
+                : botMessageBody(input.message.text, input.message.run)
           }
         }
       : {}),
+    ...(intentFingerprint ? { intentFingerprint } : {}),
     userConversationName: input.userConversationName,
     beforeFirstMessage: input.beforeFirstMessage,
     beforeDelivery: input.beforeDelivery,
-    atRest: true,
+    atRest: true as const,
     activate: false
-  })
+  }
+  let created: AgentSessionMutationResult<AgentSessionAttachResult>
+  try {
+    created = await create(createArgs)
+  } catch (error) {
+    if (!input.messageStart || !input.message) {
+      throw error
+    }
+    return botSessionMessageReceipt(await host(), {
+      sessionId,
+      ...input.messageStart,
+      clientMessageId: input.message.clientMessageId,
+      fingerprint: structuredAgentSessionCreateIntentFingerprint(createArgs)
+    })
+  }
+  if (input.messageStart && input.message) {
+    return botSessionMessageReceipt(
+      await host(),
+      {
+        sessionId,
+        ...input.messageStart,
+        clientMessageId: input.message.clientMessageId,
+        fingerprint: structuredAgentSessionCreateIntentFingerprint(createArgs)
+      },
+      created.ok ? undefined : created.refusal
+    )
+  }
   // An at-rest chat whose tab was unconfirmed still exists, and showing it publishes the tab again;
   // a first message would stay undelivered, so that start fails.
   if (!created.ok && (input.message || !(await host()).deps.store.getConversation(sessionId))) {

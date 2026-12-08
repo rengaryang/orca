@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines */
 // Main pumps client-local attachment bytes into the paired server store; the renderer receives only server paths.
 
 import { randomUUID } from 'node:crypto'
@@ -41,6 +42,7 @@ import {
   streamAgentSessionAttachmentUpload,
   type AttachmentUploadBody
 } from './agent-session-attachment-upload-stream-client'
+import type { BotSessionStartAttachmentOwner } from '../../../shared/bots/bot-session-start-message'
 
 const ATTACHMENT_CALL_TIMEOUT_MS = 30_000
 const STREAM_FRAMES = {
@@ -108,6 +110,7 @@ type AttachmentUploadOptions = {
   streamedUpload?: UploadContext
   slotGate?: AttachmentBatchSlotGate
   onProgress?: (sentBytes: number, totalBytes: number) => void
+  botMessageOwner?: BotSessionStartAttachmentOwner
 }
 
 /** Abort failed transfers so the server frees their slots and part files. */
@@ -129,7 +132,11 @@ async function uploadAttachment(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: uploadStart's handler returns this shape.
     (await call(
       'agentSessionAttachment.uploadStart',
-      { ...agentSessionAttachmentUploadDestination(sessionId), ...file },
+      {
+        ...agentSessionAttachmentUploadDestination(sessionId),
+        ...(options?.botMessageOwner ? { botMessageOwner: options.botMessageOwner } : {}),
+        ...file
+      },
       { timeoutMs: controlTimeoutMs }
     )) as AgentSessionAttachmentUploadStartResult
   const { uploadId } = await (options?.slotGate
@@ -300,6 +307,7 @@ export async function uploadExternalPathsToAgentSessionAttachments(
             pipelinedChunks: context.pipelinedChunks === true,
             streamedUpload: context.streamedUpload ? context : undefined,
             slotGate,
+            ...(context.botMessageOwner ? { botMessageOwner: context.botMessageOwner } : {}),
             onProgress: context.onProgress
               ? (s, t) => context.onProgress?.({ sourcePath, sentBytes: s, totalBytes: t })
               : undefined

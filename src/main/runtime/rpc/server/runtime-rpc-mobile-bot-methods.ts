@@ -83,6 +83,7 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.roster',
   'bots.sendRunAgain',
   'bots.session.start',
+  'bots.session.start.message.query',
   'bots.share.prepare',
   'bots.share.publish',
   'bots.share.review',
