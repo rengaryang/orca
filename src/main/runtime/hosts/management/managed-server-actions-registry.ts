@@ -7,7 +7,6 @@ import type {
   OrcadManagedRecoveryResult,
   OrcadManagedRollbackResult,
   OrcadManagedRuntimeStatus,
-  OrcadManagedStopDiagnostics,
   OrcadManagedStopResult
 } from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-managed-runtime'
 
@@ -17,7 +16,6 @@ export type ManagedServerActions = {
     selector: string,
     options?: { terminalCensus?: boolean }
   ) => Promise<OrcadManagedRuntimeStatus>
-  stopDiagnostics: (selector: string) => Promise<OrcadManagedStopDiagnostics>
   update: (
     selector: string,
     force: boolean,

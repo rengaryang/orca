@@ -5,7 +5,6 @@ import type {
   OrcadManagedRecoveryResult,
   OrcadManagedRollbackResult,
   OrcadManagedRuntimeStatus,
-  OrcadManagedStopDiagnostics,
   OrcadManagedStopResult
 } from '../../shared/remote-runtime/orcad-lifecycle/orcad-managed-runtime'
 import {
@@ -28,7 +27,7 @@ const UNSUPPORTED_MESSAGE =
 
 // Windows promotion and readiness waits can take ten minutes; allow headroom on slow hosts.
 export const MANAGED_SERVER_ACTION_TIMEOUT_MS = 20 * 60_000
-const READ_ONLY_METHODS = new Set(['managedServer.status', 'managedServer.stopDiagnostics'])
+const READ_ONLY_METHODS = new Set(['managedServer.status'])
 
 function unsupported(): RuntimeClientError {
   return new RuntimeClientError('incompatible_runtime', UNSUPPORTED_MESSAGE)
@@ -118,21 +117,6 @@ function isSettled<TResult extends Outcome, TSettled extends TResult['outcome']>
 
 export const MANAGED_SERVER_HANDLERS: Record<string, CommandHandler> = {
   'environment status': async (context) => {
-    if (context.flags.get('stop-diagnostics') === true) {
-      const diagnostic = await callManagedServer<OrcadManagedStopDiagnostics>(
-        context,
-        'managedServer.stopDiagnostics',
-        selectorOf(context)
-      )
-      if (diagnostic.result.exitConfirmed !== false || !diagnostic.result.stopAdmission) {
-        throw new RuntimeClientError(
-          'incompatible_runtime',
-          'This runtime returned no managed stop diagnostic evidence.'
-        )
-      }
-      printResult(diagnostic, context.json, (result) => JSON.stringify(result, null, 2))
-      return
-    }
     const response = await callManagedServer<OrcadManagedRuntimeStatus>(
       context,
       'managedServer.status',

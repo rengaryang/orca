@@ -169,27 +169,6 @@ export type OrcadManagedCancelStopResult =
   | { outcome: 'already-stopped' }
   | OrcadManagedRefusal
 
-export type OrcadManagedStopDiagnostics = {
-  observationOnly: true
-  unavailableReason: 'system-python-unavailable' | 'unsupported-platform' | null
-  recordedPid: number | null
-  readinessPid: number | null
-  readiness: 'ready' | 'missing' | 'unreadable'
-  runtimeSelection: 'selected' | 'unverifiable'
-  stopRequest: 'present' | 'absent' | 'unverifiable'
-  liveness: 'LIVE' | 'DEAD' | 'UNKNOWN' | 'NEVER_LAUNCHED'
-  dataRootOwner: 'clear' | 'live' | 'unverifiable'
-  ownerPid: number | null
-  activationFence: 'open' | 'held' | 'unverifiable'
-  /** Observations never authorize snapshot/start; lifecycle must establish its own fenced exit proof. */
-  exitConfirmed: false
-  stopAdmission:
-    | 'runtime-unverifiable'
-    | 'readiness-unverifiable'
-    | 'pid-readiness-mismatch'
-    | 'pid-readiness-agree'
-}
-
 export type OrcadManagedRuntimeStatus = {
   environmentId: string
   sshTargetId: string

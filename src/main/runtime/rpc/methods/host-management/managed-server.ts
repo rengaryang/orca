@@ -29,18 +29,6 @@ export const MANAGED_SERVER_METHODS = [
       actions().status(selector, { terminalCensus: skipTerminalCensus !== true })
   }),
   defineMethod({
-    name: 'managedServer.stopDiagnostics',
-    permission: 'host-admin',
-    share: 'not-shared',
-    params: ManagedServerSelector,
-    handler: ({ selector }, { callerScope }) => {
-      if (callerScope?.kind === 'mobile') {
-        throw new Error('managed stop diagnostics are not available to mobile callers')
-      }
-      return actions().stopDiagnostics(selector)
-    }
-  }),
-  defineMethod({
     name: 'managedServer.update',
     permission: 'host-admin',
     share: 'not-shared',
