@@ -1,6 +1,6 @@
 import {
   SHARE_BY_ATTACHMENT,
-  SHARE_BY_SESSION,
+  SHARE_BY_ATTACHMENT_UPLOAD,
   SHARE_SELF
 } from '../../../../../../shared/bots/bot-share-rpc-methods'
 // Store client chat attachments on this host under the structured-session gate, separate from session-host access.
@@ -18,6 +18,7 @@ import {
   AttachmentUploadIdParams,
   AttachmentUploadStartParams
 } from '../../../../../../shared/rpc-contract/structured-agent-session/agent-session-attachment-params'
+import type { AttachmentUploadStartParams as AttachmentUploadStartParamsType } from '../../../../../../shared/rpc-contract/structured-agent-session/agent-session-attachment-params'
 import { remoteFileContentBudget } from '../../files/files-remote-content-budget'
 import type { AgentSessionAttachmentStore } from '../../../../../native-chat/agent-session-attachments/agent-session-attachment-store'
 import { getAgentSessionAttachmentStore } from '../../../../../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
@@ -25,6 +26,16 @@ import { receiveAttachmentUploadStream } from '../../../../../native-chat/agent-
 import { AGENT_SESSION_ATTACHMENT_STREAM_METHOD } from '../../../../../../shared/agent-session/agent-session-attachment-upload-stream'
 import { ownerActor } from '../../bots-items-owner-person'
 import { resolveItem } from '../../bots-items-write-support'
+import { botShareScopeOf } from '../../../../../bots/team-share/bot-share-chats'
+import { botSharedWithAccount } from '../../../../../bots/team-share/bot-share-access'
+import { BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY } from '../../../../../../shared/bots/bot-session-start-message'
+
+function botMessageUploadOwnerKey(
+  owner: NonNullable<AttachmentUploadStartParamsType['botMessageOwner']>,
+  name: string
+): string {
+  return JSON.stringify([owner.botId, owner.clientMessageId, owner.messageStart, name])
+}
 
 async function requireStore(
   ctx: RpcContext
@@ -51,9 +62,34 @@ export const STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS = [
   defineMethod({
     name: 'agentSessionAttachment.uploadStart',
     permission: 'workspace',
-    share: SHARE_BY_SESSION,
+    share: SHARE_BY_ATTACHMENT_UPLOAD,
     params: AttachmentUploadStartParams,
     handler: async (params, ctx) => {
+      if (
+        'sessionId' in params &&
+        params.botMessageOwner &&
+        ctx.clientKind !== undefined &&
+        !ctx.clientCapabilities?.includes(BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY)
+      ) {
+        throw new Error('Bot message uploads are not supported by this client')
+      }
+      if ('sessionId' in params && params.botMessageOwner) {
+        const bot = ctx.runtime.bots
+          .list()
+          .find((entry) => entry.id === params.botMessageOwner.botId)
+        const share = botShareScopeOf(ctx)
+        if (!bot || (share && !botSharedWithAccount(ctx.runtime.bots.list(), share))) {
+          throw new Error('Bot message upload owner is not available')
+        }
+        const { store, callerKey } = await requireStore(ctx)
+        return store.startBotMessageUpload({
+          callerKey,
+          sessionId: params.sessionId,
+          botMessageOwnerKey: botMessageUploadOwnerKey(params.botMessageOwner, params.name),
+          name: params.name,
+          byteLength: params.byteLength
+        })
+      }
       if ('item' in params) {
         ownerActor(ctx)
         const { runtime } = ctx

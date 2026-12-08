@@ -14,6 +14,7 @@ export type InFlightUpload = {
   /** Set once this upload created its folder or part file, so teardown undoes only those. */
   owned: boolean
   part: boolean
+  botMessageOwnerKey?: string
 }
 
 export function createInFlightUpload(args: {
@@ -22,6 +23,7 @@ export function createInFlightUpload(args: {
   name: string
   sessionId?: string
   byteLength: number
+  botMessageOwnerKey?: string
 }): InFlightUpload {
   return {
     callerKey: args.callerKey,
@@ -34,6 +36,7 @@ export function createInFlightUpload(args: {
     queuedChunks: 0,
     appendChain: Promise.resolve(),
     owned: false,
+    botMessageOwnerKey: args.botMessageOwnerKey,
     part: false
   }
 }

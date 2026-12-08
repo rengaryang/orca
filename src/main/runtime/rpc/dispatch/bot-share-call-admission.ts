@@ -5,6 +5,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { RpcMethodShare } from '../../../../shared/bots/bot-share-rpc-methods'
 import type { BotShareCallerScope } from '../callers/rpc-caller-scope'
 import { botShareReachesSession } from '../../../bots/team-share/bot-share-chats'
+import { botSharedWithAccount } from '../../../bots/team-share/bot-share-access'
 import {
   confineBotShareFolderRead,
   confinedFolderParams
@@ -29,6 +30,20 @@ export async function refuseBotShareCall(
       return null
     case 'bot':
       return access.botId(params) === scope.botId ? null : 'bot_not_found'
+    case 'attachment-upload': {
+      const botId = access.botId(params)
+      if (botId !== undefined) {
+        return botId === scope.botId && botSharedWithAccount(runtime.bots.list(), scope)
+          ? null
+          : 'bot_not_found'
+      }
+      const sessionId = access.sessionId(params)
+      if (sessionId === undefined) {
+        return 'session_not_found'
+      }
+      await runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
+      return botShareReachesSession(runtime, scope, sessionId) ? null : 'session_not_found'
+    }
     case 'chat': {
       const sessionId = access.sessionId(params)
       if (sessionId === undefined) {

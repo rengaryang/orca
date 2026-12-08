@@ -94,6 +94,31 @@ afterEach(async () => {
   }
 })
 
+it('stages a stable new Bot session upload once and rejects identity reuse with changed bytes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'orca-attachment-store-'))
+  roots.push(root)
+  const store = new AgentSessionAttachmentStore(agentSessionAttachmentStoreRoot(root), {
+    hasSession: () => false
+  })
+  const args = {
+    callerKey: 'owner',
+    sessionId: 'new-session',
+    botMessageOwnerKey: 'bot-message-owner',
+    name: 'image.png',
+    byteLength: 4
+  }
+  const [first, replay] = await Promise.all([
+    store.startBotMessageUpload(args),
+    store.startBotMessageUpload(args)
+  ])
+  expect(replay).toEqual(first)
+  await expect(store.startBotMessageUpload({ ...args, byteLength: 5 })).rejects.toThrow(
+    'payload does not match'
+  )
+  const otherCaller = await store.startBotMessageUpload({ ...args, callerKey: 'teammate' })
+  expect(otherCaller.uploadId).not.toBe(first.uploadId)
+})
+
 it('keeps a legacy-claimed image when a write fails and its folder cannot be read', async () => {
   const root = await mkdtemp(join(tmpdir(), 'orca-attachment-store-'))
   roots.push(root)

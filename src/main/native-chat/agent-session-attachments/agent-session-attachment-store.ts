@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines */
 // Per-upload directories preserve original filenames without collisions; atomic commit hides partial bytes.
 
 import { AttachmentUploaderChats } from './agent-session-attachment-uploader-chats'
@@ -55,6 +56,7 @@ export class AgentSessionAttachmentStore {
   // The chat each upload this launch was made for: it reads its file back before any message claims it
   // (a composer chip's thumbnail), which a shared agent's guard asks the claims for.
   private readonly uploadedFor = new AttachmentUploaderChats()
+  private readonly botMessageUploads = new Map<string, Promise<{ uploadId: string }>>()
 
   constructor(
     readonly rootDir: string,
@@ -75,6 +77,42 @@ export class AgentSessionAttachmentStore {
       throw new Error('This chat is not on this host')
     }
     return this.stageUpload(args)
+  }
+
+  async startBotMessageUpload(args: {
+    callerKey: string
+    sessionId: string
+    botMessageOwnerKey: string
+    name: string
+    byteLength: number
+  }): Promise<{ uploadId: string }> {
+    const key = `${args.callerKey}\0${args.botMessageOwnerKey}`
+    const existing = this.botMessageUploads.get(key)
+    if (existing) {
+      const result = await existing
+      const upload = this.uploads.peek(result.uploadId)
+      if (upload) {
+        if (
+          upload.sessionId !== args.sessionId ||
+          upload.name !== sanitizeAgentSessionAttachmentName(args.name) ||
+          upload.expectedLength !== args.byteLength
+        ) {
+          throw new Error('Bot message upload payload does not match')
+        }
+        return result
+      }
+      this.botMessageUploads.delete(key)
+    }
+    const started = this.stageUpload(args)
+    this.botMessageUploads.set(key, started)
+    try {
+      return await started
+    } catch (error) {
+      if (this.botMessageUploads.get(key) === started) {
+        this.botMessageUploads.delete(key)
+      }
+      throw error
+    }
   }
 
   /** Only after the caller has verified the destination on this host. */
@@ -201,6 +239,9 @@ export class AgentSessionAttachmentStore {
       await this.settleFailed(args.uploadId, upload, error)
     }
     // Aborted mid-rename: the file stays unclaimed, so the sweep's unclaimed rule removes it.
+    if (upload.botMessageOwnerKey) {
+      this.botMessageUploads.delete(`${upload.callerKey}\0${upload.botMessageOwnerKey}`)
+    }
     await this.settle(args.uploadId, upload, 'done')
     return { path: finalPath, name: upload.name, byteLength: upload.receivedLength }
   }
@@ -276,6 +317,9 @@ export class AgentSessionAttachmentStore {
     if (upload) {
       if (upload.callerKey !== args.callerKey) {
         throw new Error(NOT_FOUND)
+      }
+      if (upload.botMessageOwnerKey) {
+        this.botMessageUploads.delete(`${upload.callerKey}\0${upload.botMessageOwnerKey}`)
       }
       // Mid-I/O, the undo waits for that I/O to settle; the upload keeps its slot until then.
       if (this.uploads.retire(args.uploadId)) {

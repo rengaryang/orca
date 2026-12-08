@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines */
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,6 +25,7 @@ import type { BotShareCallerScope } from '../callers/rpc-caller-scope'
 import {
   BOT_SHARE_SCOPED_METHODS,
   SHARE_BY_ATTACHMENT,
+  SHARE_BY_ATTACHMENT_UPLOAD,
   SHARE_BY_BOT,
   SHARE_BY_BOT_FOLDER,
   SHARE_BY_ENVELOPE_SESSION,
@@ -237,7 +239,7 @@ beforeEach(() => {
       defineMethod({
         name: 'agentSessionAttachment.uploadStart',
         permission: 'workspace',
-        share: SHARE_BY_SESSION,
+        share: SHARE_BY_ATTACHMENT_UPLOAD,
         params: AttachmentUploadStartParams,
         handler: ran
       }),
@@ -647,6 +649,22 @@ describe('the share guard', () => {
     expect(errorCode(await upload(ids.alicesOtherBotChat))).toBe('not_found')
   })
 
+  it('admits a stable pre-create upload only for the authenticated shared bot', async () => {
+    const messageStart = {
+      sessionId: 'new-shared-chat',
+      clientOperationId: '1796698800000-0123456789abcdef0123456789abcdef'
+    }
+    const upload = (botId: string) =>
+      call('agentSessionAttachment.uploadStart', {
+        sessionId: messageStart.sessionId,
+        botMessageOwner: { botId, clientMessageId: 'first-message', messageStart },
+        name: 'image.png',
+        byteLength: 1
+      })
+    expect(errorCode(await upload(SHARED.id))).toBeNull()
+    expect(errorCode(await upload(OTHER.id))).toBe('not_found')
+  })
+
   // A stored file's upload id is claimed by the chats whose messages carry it (the journal's claims).
   it('previews a stored attachment only when a chat of the shared agent claims it, right after a restart too', async () => {
     const root = join(directory, 'attachments')
@@ -828,6 +846,7 @@ describe('the share guard', () => {
         'bots.offer.answer',
         'bots.roster',
         'bots.session.start',
+        'bots.session.start.message.query',
         'botShare.provisionPhone',
         'botShare.revokePhone',
         'pairing.getEndpoints',

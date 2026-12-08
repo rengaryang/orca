@@ -17,6 +17,11 @@ export type BotShareMethodAccess =
   | { kind: 'scoped' }
   | { kind: 'self' }
   | { kind: 'attachment'; path: (params: unknown) => string | undefined }
+  | {
+      kind: 'attachment-upload'
+      botId: (params: unknown) => string | undefined
+      sessionId: (params: unknown) => string | undefined
+    }
   | { kind: 'bot-folder'; read: (params: unknown) => BotFolderRead | undefined }
 
 /** What a folder read names: the workspace selector, a path in it (absent for whole-folder reads), and
@@ -51,6 +56,17 @@ export const SHARE_BY_ATTACHMENT: BotShareMethodAccess = {
 export const SHARE_BY_BOT: BotShareMethodAccess = {
   kind: 'bot',
   botId: (params) => BotParams.safeParse(params).data?.botId
+}
+const AttachmentUploadParams = lazyZodSchema(() =>
+  z.looseObject({
+    sessionId: z.string().optional(),
+    botMessageOwner: z.looseObject({ botId: z.string() }).optional()
+  })
+)
+export const SHARE_BY_ATTACHMENT_UPLOAD: BotShareMethodAccess = {
+  kind: 'attachment-upload',
+  botId: (params) => AttachmentUploadParams.safeParse(params).data?.botMessageOwner?.botId,
+  sessionId: (params) => AttachmentUploadParams.safeParse(params).data?.sessionId
 }
 
 export const SHARE_BY_BOT_FOLDER: BotShareMethodAccess = {
