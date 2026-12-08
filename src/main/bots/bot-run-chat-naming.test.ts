@@ -59,7 +59,10 @@ async function bots() {
   const runtime = {
     ensureStructuredAgentSessionHost: async () => {},
     requireStore: () => ({ getSettings: () => ({}) }),
-    getOrchestrationDb: () => ({ recordBotConversationActsFor: () => {} }),
+    getOrchestrationDb: () => ({
+      getBotConversationActsFor: () => undefined,
+      recordBotConversationActsFor: () => {}
+    }),
     resolveStructuredAgentSessionCreateIntent: async ({
       envelope
     }: {
