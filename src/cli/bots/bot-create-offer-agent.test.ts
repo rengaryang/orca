@@ -106,7 +106,7 @@ describe('orca bot create --offer --agent', () => {
     expect(sent).toEqual([])
     expect(failure).toMatchObject({
       code: 'invalid_argument',
-      message: expect.stringMatching(/^--agent is one of: claude, codex/)
+      message: expect.stringContaining('Unknown agent ID')
     })
   })
 })

@@ -53,6 +53,9 @@ vi.mock('../../../bots/bot-chat-session', () => ({
     })
   })
 }))
+vi.mock('./bots-agent-choices', () => ({
+  assertHostBotAgent: async (_runtime: unknown, agent?: string) => agent ?? 'codex'
+}))
 
 const SOURCE_ID = 'a3726ef1-0613-47a4-831c-ce0764261a9e'
 const DESTINATION_ID = 'bc7a8696-8465-4f75-b359-2ae9906c08d1'

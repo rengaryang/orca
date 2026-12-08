@@ -1,21 +1,24 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type {
+  ChatUnavailableReason,
+  NewTabAgentMenuRow
+} from '../../../../shared/agent-launch/picker/agent-launch-picker-rows'
 import { botHostTarget } from '@/lib/bot-hosts'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
-import { isBotAgent, type BotAgent } from '../../../../shared/bot-types'
+import type { BotAgent } from '../../../../shared/bot-types'
 import { useAgentMenuObservation } from '../agent/launch-menu/use-new-tab-agent-menu-rows'
 import type {
   AgentMenuRowsTarget,
   NewTabAgentMenuModel
 } from '../agent/launch-menu/new-tab-agent-menu-model'
-import { botAgentChoices, readyBotDefaultAgent } from '../../../../shared/bots/bot-agent-choices'
-import { useWslHostDistro } from '@/components/wsl-host-mark/WslHostMark'
+import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
 
 export type BotAgentMenu = {
   model: NewTabAgentMenuModel
   choices: BotAgent[]
-  /** The host's default agent while a bot can start it there without installing it first; while the
-   *  menu loads, the host's default as known so far, so New bot doesn't open on another agent first. */
+  /** The execution host's first runnable agent, never a CLI-only default. */
   defaultAgent: BotAgent | undefined
 }
 
@@ -37,19 +40,66 @@ export function useBotAgentMenu(
       ? { kind: 'runtime', environmentId: target.environmentId }
       : target
   }, [hostId])
-  const { model, preferences } = useAgentMenuObservation(home, open, detection, {
-    offerAgentSetup: true
-  })
-  const hostDefault = preferences.defaultTuiAgent
+  const { model } = useAgentMenuObservation(home, open, detection)
+  const contextKey = model.state === 'settled' ? model.pickerContext?.key : undefined
+  const [answer, setAnswer] = useState<{
+    hostId: ExecutionHostId
+    contextKey: string | undefined
+    agents: BotAgent[]
+    defaultAgent?: BotAgent
+    unavailable: Partial<Record<BotAgent, ChatUnavailableReason | 'off'>>
+  }>()
+  useEffect(() => {
+    if (!open || model.state !== 'settled') {
+      return
+    }
+    let active = true
+    callRuntimeRpc<Omit<NonNullable<typeof answer>, 'hostId' | 'contextKey'>>(
+      botHostTarget(hostId),
+      'bots.agentChoices'
+    ).then(
+      (value) => {
+        if (active) {
+          setAnswer({ ...value, hostId, contextKey })
+        }
+      },
+      () => {
+        if (active) {
+          setAnswer(undefined)
+        }
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [hostId, open, contextKey, model.state])
+  const own = answer?.hostId === hostId && answer.contextKey === contextKey ? answer : undefined
+  const authoritative: NewTabAgentMenuModel =
+    model.state === 'settled' && own
+      ? {
+          ...model,
+          rows: own.agents.flatMap<NewTabAgentMenuRow>((agent) =>
+            own.unavailable[agent]
+              ? [
+                  { kind: 'terminal' as const, agent },
+                  {
+                    kind: 'chat-unavailable' as const,
+                    agent,
+                    reason:
+                      own.unavailable[agent] === 'off'
+                        ? ('not-on-host' as const)
+                        : own.unavailable[agent]!
+                  }
+                ]
+              : [{ kind: 'chat' as const, agent }]
+          ),
+          detection: { ...model.detection, detectedIds: own.agents }
+        }
+      : { state: 'loading', placeholderCount: 3 }
   return {
-    model,
-    choices: botAgentChoices(model, current, installedOnly),
-    defaultAgent:
-      model.state === 'settled'
-        ? readyBotDefaultAgent(model, model.defaultTuiAgent)
-        : hostDefault && isBotAgent(hostDefault)
-          ? hostDefault
-          : undefined
+    model: authoritative,
+    choices: botAgentChoices(authoritative, current, installedOnly),
+    defaultAgent: own?.defaultAgent
   }
 }
 
@@ -62,7 +112,7 @@ export function useBotAgentChoices(
   return useBotAgentMenu(hostId, open, current).choices
 }
 
-/** New bot's menu: on a WSL host, whose install chats offer agents only Windows has, only installed agents. */
+/** New bot offers only agents installed on its execution host. */
 export function useNewBotAgentMenu(hostId: ExecutionHostId, open: boolean): BotAgentMenu {
-  return useBotAgentMenu(hostId, open, undefined, useWslHostDistro(hostId) !== null)
+  return useBotAgentMenu(hostId, open, undefined, true)
 }

@@ -3,14 +3,14 @@ import { recognizeAgentProcessFromCommandLine } from './agent-process-recognitio
 
 describe('local agent CLI command grammar', () => {
   it.each([
-    ['traex', 'trae'],
+    ['traex', 'traex'],
     ['traecli -p review', 'trae'],
-    ['traex --profile exec', 'trae'],
-    ['traex -c model="exec" -- "models"', 'trae'],
-    ['traex --resume saved-id', 'trae'],
-    ['traex resume saved-id', 'trae'],
-    ['traex -m models "review this"', 'trae'],
-    ['traex -- --help', 'trae'],
+    ['traex --profile exec', 'traex'],
+    ['traex -c model="exec" -- "models"', 'traex'],
+    ['traex --resume saved-id', 'traex'],
+    ['traex resume saved-id', 'traex'],
+    ['traex -m models "review this"', 'traex'],
+    ['traex -- --help', 'traex'],
     ['doubao', 'doubao'],
     ['doubao -C /tmp/project --resume saved-id', 'doubao'],
     ['node /usr/local/lib/node_modules/@bytedance-dev/doubao-cli/scripts/run.cjs', 'doubao'],

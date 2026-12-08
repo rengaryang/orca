@@ -78,11 +78,12 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
   ante: { detectCmd: 'ante', promptInjectionMode: 'stdin-after-start' },
   doubao: { detectCmd: 'doubao', promptInjectionMode: 'stdin-after-start' },
   dbcode: { detectCmd: 'dbcode', promptInjectionMode: 'flag-prompt' },
+  traex: { detectCmd: 'traex', promptInjectionMode: 'argv', argvPromptSeparator: '--' },
   trae: {
-    // Preserve Trae preferences; TraeX is an executable alias, not another agent.
+    // Use TRAE CN’s unique traecli alias; unrelated bytedance/trae-agent also installs trae-cli.
     detectCmd: 'traecli',
-    detectCmdAliases: ['traex'],
     promptInjectionMode: 'argv',
+    // Cobra’s -- stops subcommands and flags from consuming prompt text such as help/config/-….
     argvPromptSeparator: '--'
   },
   opencode: {

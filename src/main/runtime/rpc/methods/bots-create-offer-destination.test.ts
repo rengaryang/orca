@@ -29,6 +29,7 @@ import {
 import { defineMethod } from '../core'
 import { RpcDispatcher } from '../dispatcher'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
+import * as botAgentInventory from './bots-agent-choices'
 import { BOT_CREATE_OFFER_METHOD } from './bots-create-offer'
 
 const { appendAgentStart } = vi.hoisted(() => ({
@@ -176,6 +177,12 @@ function pairedFixture(
   }
   const runtime = new OrcaRuntimeService(null, undefined, {
     orchestrationEnvironmentTransport: transport
+  })
+  vi.spyOn(botAgentInventory, 'hostBotAgentChoices').mockResolvedValue({
+    agents: [proposer.agent],
+    defaultAgent: proposer.agent,
+    newChatAgents: [{ agent: proposer.agent }],
+    unavailable: {}
   })
   vi.spyOn(runtime.bots, 'list').mockReturnValue([
     proposer,

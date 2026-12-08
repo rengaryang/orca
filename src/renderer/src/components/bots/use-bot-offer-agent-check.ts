@@ -88,6 +88,7 @@ const REASONS: readonly (ChatUnavailableReason | 'off')[] = [
   'not-on-host',
   'windows',
   'too-old',
+  'provider-contract',
   'off'
 ]
 

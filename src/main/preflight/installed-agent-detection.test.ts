@@ -8,6 +8,7 @@ vi.mock('./agent-command-detection', () => ({
 vi.mock('./managed-agent-detection', () => ({
   readInstalledManagedAgents: vi.fn(async () => [])
 }))
+vi.mock('./traex-command-identity', () => ({ traeCommandIsTraex: vi.fn(async () => true) }))
 
 const platform = process.platform
 afterEach(() => {
@@ -33,4 +34,18 @@ it("checks one agent in a WSL project by probing only that agent's commands in t
   expect(vi.mocked(detectAgentCommandsOnHost).mock.calls[0]?.[1]).toEqual({
     context: { wslDistro: 'Ubuntu' }
   })
+})
+
+it('preserves traex rather than the legacy trae registration when both shims name traex', async () => {
+  vi.mocked(detectAgentCommandsOnHost).mockResolvedValueOnce(
+    new Set(['traex', 'traecli', 'doubao', 'dbcode'])
+  )
+  await expect(
+    detectInstalledAgents(undefined, { agentCmdOverrides: { trae: 'traex' } })
+  ).resolves.toEqual(['doubao', 'dbcode', 'traex'])
+})
+
+it('keeps WSL discovery scoped to the guest without consulting native shim identity', async () => {
+  vi.mocked(detectAgentCommandsOnHost).mockResolvedValueOnce(new Set(['traex']))
+  await expect(detectInstalledAgents({ wslDistro: 'Ubuntu' })).resolves.toEqual(['traex'])
 })

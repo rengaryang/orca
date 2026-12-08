@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Check } from 'lucide-react'
+import { chatUnavailableLabel } from '../agent/launch-menu/agent-menu-row-presentation'
 import { Button } from '@/components/ui/button'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
 import { agentLaunchSetupState } from '@/components/agent/agent-launch-setup-state'
@@ -91,51 +92,58 @@ function useBotAgentPickerEntries(
 ) {
   const t = useTranslate()
   const projections = useMemo(() => new WeakMap<AgentPickerEntry, Projection>(), [])
-  const entries = observed
-    .filter(
-      (entry) => entry.surfaces.includes('chat') && choices.some((agent) => agent === entry.agent)
-    )
-    .map((entry): AgentPickerEntry => {
-      const own = entry.agent === setup.agent
-      // Another agent opens on its own defaults, keeping the bot's permission where it offers it.
-      const permissionMode = permissionOn(entry.agent, own ? setup.permissionMode : carried)
-      const signature = JSON.stringify([own && setup.launch, permissionMode, withPermission])
-      const previous = projections.get(entry)
-      if (previous && previous.signature === signature) {
-        return previous.entry
-      }
-      const projected: AgentPickerEntry = {
-        ...entry,
-        catalog: keptSetupCatalog(entry.agent, entry.catalog),
-        surfaces: ['chat'],
-        defaultSurface: 'chat',
-        // A bot's chats take no terminal Arguments, so none may set or hide a choice here.
-        arguments: '',
-        keptSetup: withPermission
-          ? {
-              permissions: agentChatPermissionModes(entry.agent)?.modes ?? [],
-              // As the bot's Settings names it.
-              inheritLabel: t('settings.bots.permissionSameAsChats', 'Same as chats')
-            }
-          : {}
-      }
-      const projection: Projection = {
-        signature,
-        entry: projected,
-        draft: {
-          agent: entry.agent,
-          surface: 'chat',
-          choices: {
-            ...(own && setup.launch?.model ? { model: setup.launch.model } : {}),
-            options: own ? { ...setup.launch?.options } : {},
-            ...(permissionMode ? { permissionMode } : {})
+  const entries = observed.map((entry): AgentPickerEntry => {
+    const own = entry.agent === setup.agent
+    const unavailable = entry.rows.find((row) => row.kind === 'chat-unavailable')
+    // Another agent opens on its own defaults, keeping the bot's permission where it offers it.
+    const permissionMode = permissionOn(entry.agent, own ? setup.permissionMode : carried)
+    const signature = JSON.stringify([
+      own && setup.launch,
+      permissionMode,
+      withPermission,
+      choices.includes(entry.agent),
+      unavailable?.kind === 'chat-unavailable' && unavailable.reason
+    ])
+    const previous = projections.get(entry)
+    if (previous && previous.signature === signature) {
+      return previous.entry
+    }
+    const projected: AgentPickerEntry = {
+      ...entry,
+      description:
+        unavailable?.kind === 'chat-unavailable'
+          ? chatUnavailableLabel(unavailable.reason, t)
+          : entry.description,
+      catalog: keptSetupCatalog(entry.agent, entry.catalog),
+      surfaces: choices.includes(entry.agent) ? ['chat'] : [],
+      defaultSurface: 'chat',
+      // A bot's chats take no terminal Arguments, so none may set or hide a choice here.
+      arguments: '',
+      keptSetup: withPermission
+        ? {
+            permissions: agentChatPermissionModes(entry.agent)?.modes ?? [],
+            // As the bot's Settings names it.
+            inheritLabel: t('settings.bots.permissionSameAsChats', 'Same as chats')
           }
+        : {}
+    }
+    const projection: Projection = {
+      signature,
+      entry: projected,
+      draft: {
+        agent: entry.agent,
+        surface: 'chat',
+        choices: {
+          ...(own && setup.launch?.model ? { model: setup.launch.model } : {}),
+          options: own ? { ...setup.launch?.options } : {},
+          ...(permissionMode ? { permissionMode } : {})
         }
       }
-      projections.set(entry, projection)
-      projections.set(projected, projection)
-      return projected
-    })
+    }
+    projections.set(entry, projection)
+    projections.set(projected, projection)
+    return projected
+  })
   const draftForEntry = useCallback(
     (entry: AgentPickerEntry) => projections.get(entry)?.draft ?? agentPickerDraft(entry, 'chat'),
     [projections]
@@ -226,7 +234,7 @@ export function BotAgentLaunchPicker({
   const scope = useAgentPickerDraftScope(JSON.stringify(value))
   const onPick = useCallback<ComponentProps<typeof AgentLaunchPicker>['onPick']>(
     (agent, draft, _entry, _surface, permissionPicked) => {
-      if (!isBotAgent(agent)) {
+      if (!isBotAgent(agent) || !choices.includes(agent)) {
         return
       }
       if (draft) {
@@ -237,7 +245,7 @@ export function BotAgentLaunchPicker({
         onChange({ agent, ...(permissionMode ? { permissionMode } : {}) })
       }
     },
-    [onChange, value.agent, carried]
+    [onChange, value.agent, carried, choices]
   )
   const resetLabel = t('bots.new.useChatDefaults', 'Use chat defaults')
   const defaults =

@@ -12,6 +12,7 @@ import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { connectorOpenerActsFor } from './bot-stamped-askers'
+import { isNativeChatAgent } from '../../shared/agent-launch/permissions/agent-chat-permission-support'
 
 export function botConversations(deps: {
   bots: Pick<BotController, 'enabled' | 'list'>
@@ -33,11 +34,15 @@ export function botConversations(deps: {
       if (!bot) {
         throw new Error('bot_not_found')
       }
+      const agent = bot.agent
+      if (!isNativeChatAgent(agent)) {
+        throw new Error('Bot provider chat contract not verified')
+      }
       const sessionId =
         kind === 'bot-chat'
           ? await deps.ensureChat(botId)
           : await deps.startSession(bot, connectorOpenerActsFor(opener))
-      return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent: bot.agent }
+      return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent }
     },
     workLinks: async ({ bot, source, externalId }) =>
       bot

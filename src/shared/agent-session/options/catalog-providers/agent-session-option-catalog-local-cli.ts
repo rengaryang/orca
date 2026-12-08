@@ -31,11 +31,11 @@ export const DOUBAO_LAUNCH_OPTION_CATALOG: AgentSessionOptionCatalog = {
   unknownModelOptions: [DOUBAO_EFFORT]
 }
 
-export const TRAE_LAUNCH_OPTION_CATALOG: AgentSessionOptionCatalog = {
+export const TRAEX_LAUNCH_OPTION_CATALOG: AgentSessionOptionCatalog = {
   supportsWorkerLaunchPreferences: true,
   models: [],
   modelApply: agentChoiceCliApply(
-    'trae',
+    'traex',
     [{ kind: 'value', names: ['-m', '--model'], lift: 'separate-and-long-equals' }],
     '--model'
   )

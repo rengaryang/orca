@@ -22,6 +22,7 @@ import {
 } from './automation-event-prompt'
 import { captureAutomationRunMessage } from './automation-run-message-capture'
 import type { BotRunFields } from '../bots/bot-run-message-body'
+import { isNativeChatAgent } from '../../shared/agent-launch/permissions/agent-chat-permission-support'
 import type { AgentJournalAutomationRunNotStartedItem } from '../../shared/agent-journal-orca-card-items'
 import { BotSessionRefusedError } from '../bots/bot-session-refused-error'
 import { AutomationLaunchWithdrawnError } from './launch/automation-launch-gate'
@@ -176,6 +177,10 @@ export function createBotAutomationDispatcher(
         : automationRunPrompt(automation.prompt, run.event, asker)
     const automationRun = captureAutomationRunMessage(automation, run, text, asker)
     const { runsIn } = target
+    const agent = target.bot.agent
+    if (!isNativeChatAgent(agent)) {
+      throw new Error('Bot provider chat contract not verified')
+    }
     const chosenChat = automation.bot?.chat?.sessionId
     // A teammate's automation acts for them in every mode; the event stays content.
     const actsFor = automationActsFor(target.bot, automation.bot)
@@ -204,7 +209,7 @@ export function createBotAutomationDispatcher(
                 {
                   worktreeId: target.workspaceId,
                   sessionId: send.sessionId,
-                  agent: target.bot.agent,
+                  agent,
                   bot: { kind: 'bot', botId: target.bot.id }
                 },
                 run.title

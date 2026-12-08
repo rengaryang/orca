@@ -22070,6 +22070,13 @@
       }
     }
   },
+  "agents": {
+    "localCli": {
+      "doubao": "Doubao",
+      "dbcode": "DBCode",
+      "traex": "TraeX"
+    }
+  },
   "components": {
     "agentLaunch": {
       "chatProviderContractUnavailable": "Provider chat contract not verified"

@@ -2,32 +2,19 @@
 // + menu offers for a new chat, for a client that can't read this host's agent menu itself (a phone, a
 // teammate's Orca). Same rows, filters and pick as the desktop's, from this host's own facts.
 import type { AgentSessionAgentAvailability } from '../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
-import {
-  buildNewTabAgentMenuRows,
-  type HostChatAnswer
-} from '../../../../shared/agent-launch/picker/agent-launch-picker-rows'
+import type { ChatUnavailableReason } from '../../../../shared/agent-launch/picker/agent-launch-picker-rows'
+import { filterEnabledTuiAgents } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
-import {
-  botAgentChoices,
-  hostNewChatAgents,
-  botAgentsNotRunnable,
-  newBotAgent,
-  readyBotDefaultAgent,
-  type BotNewChatAgent
-} from '../../../../shared/bots/bot-agent-choices'
+import { readInstalledAgentsOnHost } from './preflight/installed-agents'
+import { HOST_DEFAULT_AGENT_DETECTION } from '../../../preflight/workspace-agent-detection'
+import { defineMethod, InvalidArgumentError } from '../core'
+import type { BotNewChatAgent } from '../../../../shared/bots/bot-agent-choices'
 import type { BotAgent } from '../../../../shared/bot-types'
 import { SHARE_SCOPED } from '../../../../shared/bots/bot-share-rpc-methods'
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
-import { nativeChatPreferenceFor } from '../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 import { BotAgentChoices } from '../../../../shared/rpc-contract/bots-lifecycle-params'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { getActivePolicyRefreshState } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
-import {
-  detectAgentsOnHost,
-  HOST_DEFAULT_AGENT_DETECTION
-} from '../../../preflight/workspace-agent-detection'
-import { defineMethod } from '../core'
-import { hostDetectionOptions } from './preflight/preflight'
 
 // The first health snapshot probes every agent; past this the answer goes out without it.
 const AVAILABILITY_WAIT_MS = 10_000
@@ -62,63 +49,65 @@ export type HostBotAgentChoices = {
   agents: BotAgent[]
   defaultAgent: BotAgent | undefined
   newChatAgents: BotNewChatAgent[]
-  unavailable: ReturnType<typeof botAgentsNotRunnable>
+  unavailable: Partial<Record<BotAgent, ChatUnavailableReason | 'off'>>
 }
 
 export async function hostBotAgentChoices(
   runtime: OrcaRuntimeService
 ): Promise<HostBotAgentChoices> {
-  const settings = runtime.requireStore().getSettings()
-  const [detected, roster] = await Promise.all([
-    detectAgentsOnHost(HOST_DEFAULT_AGENT_DETECTION, hostDetectionOptions(runtime)).catch(
-      () => null
-    ),
+  const [inventory, roster] = await Promise.all([
+    readInstalledAgentsOnHost(runtime, HOST_DEFAULT_AGENT_DETECTION),
     availabilitySnapshot(runtime)
   ])
-  const detectedIds = detected?.filter(isTuiAgent) ?? null
-  // As the desktop's menu reads a host's published health: absent or refused can't chat there.
-  const hostChatAnswer = (agent: string): HostChatAnswer => {
-    if (!roster) {
-      return 'not-yet-known'
+  const agents = filterEnabledTuiAgents(
+    inventory.agents.filter(isTuiAgent),
+    inventory.settings.disabledTuiAgents
+  )
+  const unavailable: Partial<Record<BotAgent, ChatUnavailableReason>> = {}
+  for (const agent of agents) {
+    const published = roster?.get(agent)
+    if (!published) {
+      unavailable[agent] = roster ? 'provider-contract' : 'check-failed'
+    } else if (published.state === 'refused') {
+      unavailable[agent] =
+        published.reason === 'windows'
+          ? 'windows'
+          : published.reason === 'too-old'
+            ? 'too-old'
+            : 'not-on-host'
+    } else if (
+      published.state !== 'available' ||
+      published.chatProgram === 'missing' ||
+      published.chatProgram === 'installable'
+    ) {
+      unavailable[agent] = published.state === 'unknown' ? 'check-failed' : 'not-installed'
     }
-    const published = roster.get(agent)
-    if (published?.state === 'refused' && published.reason === 'windows') {
-      return 'windows'
-    }
-    if (published?.state === 'refused' && published.reason === 'too-old') {
-      return 'too-old'
-    }
-    return !published || published.state === 'refused' ? 'not-on-host' : 'yes'
   }
-  const chatAgents = [
-    ...new Set([
-      'claude',
-      'codex',
-      ...(roster?.keys() ?? []),
-      ...Object.keys(settings.nativeChatProviders ?? {}).filter((agent) =>
-        nativeChatPreferenceFor(settings, agent)
-      )
-    ])
-  ].filter(isTuiAgent)
-  const rows = buildNewTabAgentMenuRows({
-    settings,
-    detectedOnHost: detectedIds,
-    chatAgents,
-    hostChatAnswer,
-    chatProgram: (agent) => roster?.get(agent)?.chatProgram ?? 'unknown',
-    offerAgentSetup: true,
-    hostPlatform: process.platform
-  })
-  const model = { state: 'settled' as const, rows, detection: { detectedIds } }
-  const agents = botAgentChoices(model)
+  const runnable = agents.filter((agent) => !unavailable[agent])
   return {
     agents,
-    defaultAgent: newBotAgent(agents, readyBotDefaultAgent(model, settings.defaultTuiAgent)),
-    newChatAgents: hostNewChatAgents(model),
-    // Why each bot agent a card asks for can't run here as it is now, for that card; one New bot
-    // only offers to install first counts as not installed. Older hosts omit it.
-    unavailable: botAgentsNotRunnable(model)
+    defaultAgent:
+      runnable.find((agent) => agent === inventory.settings.defaultTuiAgent) ?? runnable[0],
+    newChatAgents: agents.map((agent) => ({
+      agent,
+      ...(unavailable[agent] ? { unavailable: unavailable[agent] } : {})
+    })),
+    unavailable
   }
+}
+
+export async function assertHostBotAgent(
+  runtime: OrcaRuntimeService,
+  requested?: BotAgent
+): Promise<BotAgent> {
+  const choices = await hostBotAgentChoices(runtime)
+  const agent = requested ?? choices.defaultAgent
+  if (!agent || !choices.agents.includes(agent) || choices.unavailable[agent]) {
+    throw new InvalidArgumentError(
+      `This host cannot create a bot on ${agent ?? 'any installed agent'}: ${agent ? (choices.unavailable[agent] ?? 'not-installed') : 'no runnable native-chat provider'}.`
+    )
+  }
+  return agent
 }
 
 /** Whether this host's + menu offers a new chat on `agent` that can start: the one list a teammate's

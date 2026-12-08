@@ -2,7 +2,8 @@
 // they press Create bot. Creating a bot is the owner's, in Orca.
 import * as z from 'zod'
 import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
-import { BOT_AGENTS, isBotAgent, type BotAgent } from '../../shared/bot-types'
+import type { BotAgent } from '../../shared/bot-types'
+import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import {
   BOTS_CREATE_OFFER_AGENT_RUNTIME_CAPABILITY,
   BOTS_CREATE_OFFER_DESTINATION_RUNTIME_CAPABILITY
@@ -75,8 +76,11 @@ async function worktreesOf(client: RuntimeClient, selectors: string[]): Promise<
 const OfferHostStatus = z.object({ capabilities: z.array(z.string()).optional() })
 
 function agentFlag(value: string | undefined): BotAgent | undefined {
-  if (value !== undefined && !isBotAgent(value)) {
-    throw new RuntimeClientError('invalid_argument', `--agent is one of: ${BOT_AGENTS.join(', ')}`)
+  if (value !== undefined && !isTuiAgent(value)) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Unknown agent ID. Use orca agent installed on the destination host.'
+    )
   }
   return value
 }

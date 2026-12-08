@@ -38,7 +38,8 @@ const ASK_TUI_AGENT_ARGS: Partial<Record<TuiAgent, string>> = {
   grok: '--permission-mode default',
   codex: '-a on-request -s read-only -c approvals_reviewer=user',
   doubao: '--permission-mode ask_always',
-  trae: '--permission-mode default'
+  trae: '--permission-mode default',
+  traex: '--permission-mode default'
 }
 
 const ACCEPT_EDITS_TUI_AGENT_ARGS: Partial<Record<TuiAgent, string>> = {

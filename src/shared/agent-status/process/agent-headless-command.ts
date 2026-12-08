@@ -9,12 +9,12 @@ import { isPrimeAgentHeadlessOneShotCommand } from './prime-agent-headless-comma
 import { isReasonixHeadlessOneShotCommand } from './reasonix-headless-command'
 import { isMiniMaxCodeNonInteractiveCommand } from './minimax-code-non-interactive-command'
 import { isPrintModeHeadlessOneShotCommand } from './print-mode-headless-command'
+import type { TerminalAgent } from '../identity/terminal-agent'
 import {
   isTraeNonInteractiveCommand,
   isDoubaoNonInteractiveCommand,
   isDbcodeNonInteractiveCommand
 } from './local-agent-cli-command'
-import type { TerminalAgent } from '../identity/terminal-agent'
 
 // Agent-specific one-shot forms cannot accept pane prompts; DSH server/JSON-RPC modes must be excluded too.
 const HEADLESS_ONE_SHOT_MATCHERS: Partial<
@@ -25,6 +25,7 @@ const HEADLESS_ONE_SHOT_MATCHERS: Partial<
   claude: isPrintModeHeadlessOneShotCommand,
   codebuddy: isCodebuddyNonInteractiveCommand,
   trae: isTraeNonInteractiveCommand,
+  traex: isTraeNonInteractiveCommand,
   doubao: isDoubaoNonInteractiveCommand,
   dbcode: isDbcodeNonInteractiveCommand,
   'prime-agent': isPrimeAgentHeadlessOneShotCommand,

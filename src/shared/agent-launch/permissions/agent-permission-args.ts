@@ -11,8 +11,8 @@ import {
   COPILOT_PERMISSION_CARRIERS,
   COPILOT_VARIADIC
 } from './copilot-launch-option-names'
-
 import { TRAE_PERMISSION_CARRIERS, TRAE_PERMISSION_VALUES } from './local-cli-permission-options'
+
 export const CODEX_PERMISSION_CONFIG_ROOTS = [
   'approval_policy',
   'sandbox_mode',
@@ -71,6 +71,7 @@ const EXTRA_CARRIERS: Partial<Record<TuiAgent, readonly string[]>> = {
   codex: ['-a', '--ask-for-approval', '-s', '--sandbox', '--yolo', '--not-so-yolo', '--full-auto'],
   doubao: ['--permission-mode', '--dangerously-bypass-approvals-and-sandbox'],
   trae: TRAE_PERMISSION_CARRIERS,
+  traex: TRAE_PERMISSION_CARRIERS,
   dbcode: ['--auto'],
   grok: ['--permission-mode', '--always-approve', '--yolo', '--dangerously-skip-permissions'],
   gemini: ['--approval-mode', '-y'],
@@ -99,6 +100,7 @@ const EXTRA_VALUES: Partial<Record<TuiAgent, readonly string[]>> = {
   codex: CODEX_VALUES,
   doubao: ['-C', '--permission-mode'],
   trae: TRAE_PERMISSION_VALUES,
+  traex: TRAE_PERMISSION_VALUES,
   antigravity: ['-mode'],
   grok: GROK_LAUNCH_VALUE_OPTIONS,
   copilot: COPILOT_LAUNCH_VALUE_OPTIONS

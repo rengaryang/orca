@@ -48,6 +48,7 @@ const TUI_AGENT_KIND_BY_AGENT = {
   devin: 'devin',
   ante: 'ante',
   trae: 'trae',
+  traex: 'traex',
   doubao: 'doubao',
   dbcode: 'dbcode',
   muse: 'muse',

@@ -1,5 +1,4 @@
 import {
-  BOT_AGENTS,
   BotSchema,
   type Bot,
   type BotAgent,
@@ -7,6 +6,7 @@ import {
   type BotMember,
   type BotSlackLink
 } from './bots/bot-record-schemas'
+import { isTuiAgent } from './agent-launch/catalog/tui-agent-config'
 
 export {
   BOT_HELD_BACK_AGENTS,
@@ -40,7 +40,7 @@ export {
 } from './bots/bot-record-schemas'
 
 export function isBotAgent(agent: string): agent is BotAgent {
-  return BOT_AGENTS.some((entry) => entry === agent)
+  return isTuiAgent(agent)
 }
 
 /** Memory upkeep runs tool-free, so every bot agent runs it; Look around is `lookAroundSupported`. */

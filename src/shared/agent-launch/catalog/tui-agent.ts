@@ -40,6 +40,7 @@ export type TuiAgent =
   | 'devin'
   | 'ante' // Ante (Antigma Labs)
   | 'trae'
+  | 'traex'
   | 'doubao'
   | 'dbcode'
   | 'muse' // Muse (Meta `muse` CLI)

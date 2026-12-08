@@ -13,6 +13,12 @@ vi.mock('../../../preflight/workspace-agent-detection', async (original) => ({
   ...(await original<Record<string, unknown>>()),
   detectAgentsOnHost: vi.fn(async () => ['claude', 'codex', 'grok'])
 }))
+vi.mock('../methods/preflight/installed-agents', () => ({
+  readInstalledAgentsOnHost: async () => ({
+    agents: ['claude', 'codex', 'grok'],
+    settings: { disabledTuiAgents: ['grok'] }
+  })
+}))
 
 const SCOPE: BotShareCallerScope = {
   kind: 'bot-share',

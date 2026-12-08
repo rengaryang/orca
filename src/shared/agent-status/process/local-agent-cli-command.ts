@@ -175,7 +175,7 @@ export function isLocalAgentCliNonInteractiveCommand(
   agent: string,
   tokens: readonly string[]
 ): boolean {
-  return agent === 'trae'
+  return agent === 'trae' || agent === 'traex'
     ? isTraeNonInteractiveCommand(tokens)
     : agent === 'doubao'
       ? isDoubaoNonInteractiveCommand(tokens)

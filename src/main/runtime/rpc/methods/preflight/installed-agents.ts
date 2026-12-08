@@ -158,7 +158,8 @@ export async function readInstalledAgentsOnHost(
       skipAgents: known
     })
     for (const agent of chatAgents) {
-      if (isTuiAgent(agent)) {
+      if (!known.has(agent) && isTuiAgent(agent)) {
+        known.add(agent)
         agents.push(agent)
       }
     }

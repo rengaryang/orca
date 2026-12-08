@@ -14,14 +14,14 @@ import { pickTuiAgent } from '../../../agent-launch/catalog/tui-agent-selection'
 import { orderAgentLaunchPickerAgents } from '../../../agent-launch/picker/agent-launch-picker-rows'
 
 describe('local CLI launch contracts', () => {
-  it('discovers TraeX without adding a second Trae identity', () => {
+  it('discovers TraeX as its own identity', () => {
     expect(
       resolveDetectedTuiAgentIds(
         KNOWN_TUI_AGENT_DETECTION_COMMANDS,
         new Set(['traex', 'traecli', 'doubao', 'dbcode']),
         'darwin'
-      ).filter((agent) => ['trae', 'doubao', 'dbcode'].includes(agent))
-    ).toEqual(['doubao', 'dbcode', 'trae'])
+      ).filter((agent) => ['traex', 'doubao', 'dbcode'].includes(agent))
+    ).toEqual(['doubao', 'dbcode', 'traex'])
   })
   it.each(['doubao', 'dbcode'] as const)(
     'keeps %s available when it is the only installed CLI',
@@ -56,13 +56,13 @@ describe('local CLI launch contracts', () => {
       tokens: ['dbcode', '--prompt', '--help\n中文']
     })
   })
-  it.each(['doubao', 'trae', 'dbcode'] as const)(
+  it.each(['doubao', 'traex', 'dbcode'] as const)(
     'does not inject terminal choices into %s ACP overrides',
     (agent) => {
       expect(
         resolveAgentLaunchCommand({
           agent,
-          cmdOverrides: { [agent]: `${agent === 'trae' ? 'traex' : agent} acp` },
+          cmdOverrides: { [agent]: `${agent === 'traex' ? 'traex' : agent} acp` },
           platform: 'darwin',
           shell: 'posix',
           sessionOptions: { model: 'account-model', permissionMode: 'full-access' }
@@ -78,7 +78,7 @@ describe('local CLI launch contracts', () => {
       ['--model', 'account-model', '--effort', 'high', '--permission-mode', 'ask_always']
     ],
     [
-      'trae',
+      'traex',
       { model: 'account-model', permissionMode: 'auto' },
       ['--model', 'account-model', '--permission-mode', 'auto']
     ],
@@ -101,7 +101,7 @@ describe('local CLI launch contracts', () => {
   it('does not append a second permission preset to native Trae permissions', () => {
     expect(
       resolveAgentSessionOptionLaunch(
-        'trae',
+        'traex',
         { model: 'account-model', permissionMode: 'full-access' },
         ['--permission-mode', 'default']
       ).args

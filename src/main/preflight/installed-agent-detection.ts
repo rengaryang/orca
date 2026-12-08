@@ -20,6 +20,7 @@ import type { TuiAgentDetectionRuntime } from '../../shared/agent-launch/catalog
 import { extractExecutableToken } from '../../shared/agent-launch/installation/managed-agent-command-token'
 import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import { readInstalledManagedAgents } from './managed-agent-detection'
+import { traeCommandIsTraex } from './traex-command-identity'
 
 export type InstalledAgentDetectionOptions = {
   /** Agents disabled in Settings → Agents. Background callers skip probing them entirely. */
@@ -132,6 +133,12 @@ export async function detectInstalledAgents(
       probe.requiredCommands.every((required) => found.has(required))
     ) {
       detected.push(id)
+    }
+  }
+  if (runtime !== 'wsl' && detected.includes('trae') && detected.includes('traex')) {
+    const override = overrideExecutableToken(options?.agentCmdOverrides?.trae, process.platform)
+    if (await traeCommandIsTraex(override ?? 'traecli')) {
+      detected.splice(detected.indexOf('trae'), 1)
     }
   }
   return detected

@@ -18,7 +18,7 @@ import { OMP_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-op
 import { PI_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-pi'
 import {
   DOUBAO_LAUNCH_OPTION_CATALOG,
-  TRAE_LAUNCH_OPTION_CATALOG,
+  TRAEX_LAUNCH_OPTION_CATALOG,
   DBCODE_LAUNCH_OPTION_CATALOG
 } from './catalog-providers/agent-session-option-catalog-local-cli'
 import type {
@@ -35,7 +35,8 @@ const CATALOGS: AgentSessionOptionCatalogMap = {
   codebuddy: CODEBUDDY_SESSION_OPTION_CATALOG,
   codex: CODEX_SESSION_OPTION_CATALOG,
   doubao: DOUBAO_LAUNCH_OPTION_CATALOG,
-  trae: TRAE_LAUNCH_OPTION_CATALOG,
+  traex: TRAEX_LAUNCH_OPTION_CATALOG,
+  trae: TRAEX_LAUNCH_OPTION_CATALOG,
   dbcode: DBCODE_LAUNCH_OPTION_CATALOG,
   gemini: GEMINI_SESSION_OPTION_CATALOG,
   cursor: CURSOR_SESSION_OPTION_CATALOG,

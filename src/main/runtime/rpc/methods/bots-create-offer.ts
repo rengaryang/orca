@@ -36,6 +36,7 @@ import {
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { OrchestrationWorkerServer } from '../../orchestration/federation/environment-transport'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { hostBotAgentChoices } from './bots-agent-choices'
 
 const OfferDestinationStatus = lazyZodSchema(() =>
   z.object({
@@ -163,7 +164,7 @@ async function readBotOfferDestination(
     }
     if (!choices.agents.includes(agent) || choices.unavailable?.[agent]) {
       throw new InvalidArgumentError(
-        `${server.name} cannot run ${tuiAgentDisplayName(agent) ?? agent}. Choose an agent available there with --agent.`
+        `${server.name} cannot run ${tuiAgentDisplayName(agent) ?? agent}: ${choices.unavailable?.[agent] ?? 'not-installed'}. Choose an agent available there with --agent.`
       )
     }
   }
@@ -236,6 +237,14 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
     const agent = proposal.agent ?? bot.agent
     const remote =
       on === undefined ? null : await checkBotOfferDestination(runtime, on, proposal.name, agent)
+    if (!remote) {
+      const choices = await hostBotAgentChoices(runtime)
+      if (!choices.agents.includes(agent) || choices.unavailable[agent]) {
+        throw new InvalidArgumentError(
+          `This host cannot run ${agent}: ${choices.unavailable[agent] ?? 'not-installed'}.`
+        )
+      }
+    }
     if (remote?.nameTaken) {
       return {
         offered: false,

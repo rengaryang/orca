@@ -9,6 +9,7 @@ import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
 import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
 import { botShareCreateDeps } from './bots-share-create-deps'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { assertHostBotAgent } from './bots-agent-choices'
 
 export const BOT_CREATE_METHOD = defineMethod({
   name: 'bots.create',
@@ -26,6 +27,7 @@ export const BOT_CREATE_METHOD = defineMethod({
       context,
       'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
     )
+    params.agent = await assertHostBotAgent(runtime, params.agent)
     let bot
     if (fromShare) {
       bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })

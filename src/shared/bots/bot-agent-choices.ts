@@ -103,9 +103,7 @@ export function botHomeOffers(
   }
 }
 
-/** The agents a bot can be set to here: the installed ones, and `current` always; empty while the
- *  menu is still learning the host. `installedOnly` drops chats that would install their agent first,
- *  so a new bot's default (`newBotAgent`) is never an agent the host lacks. */
+/** Runnable agents from this host's menu; a saved current agent never bypasses admission. */
 export function botAgentChoices(
   model: BotAgentMenuModel,
   current?: BotAgent,
@@ -114,16 +112,15 @@ export function botAgentChoices(
   if (model.state === 'loading') {
     return current ? [current] : []
   }
-  return BOT_AGENTS.filter(
-    (agent) =>
-      agent === current ||
-      model.rows.some(
-        (row) =>
-          row.agent === agent &&
-          agentMenuRowSupportsChat(row) &&
-          (!installedOnly || agentMenuRowReady(row))
-      )
-  )
+  return [
+    ...new Set(
+      model.rows
+        .filter(
+          (row) => agentMenuRowSupportsChat(row) && (!installedOnly || agentMenuRowReady(row))
+        )
+        .map((row) => row.agent)
+    )
+  ]
 }
 
 /** The host's default agent when a bot can start it there as it is now, not by installing it first:
@@ -143,7 +140,8 @@ export function newBotAgent(
 ): BotAgent | undefined {
   return (
     choices.find((agent) => agent === defaultAgent) ??
-    BOT_NEW_AGENT_PRIORITY.find((agent) => choices.includes(agent))
+    BOT_NEW_AGENT_PRIORITY.find((agent) => choices.includes(agent)) ??
+    choices[0]
   )
 }
 

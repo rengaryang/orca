@@ -18,6 +18,7 @@ import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { ownerOnly } from './bots-caller-gates'
 import { sendOfferKickoff } from './bots-kickoff'
 import { botShareCreateDeps } from './bots-share-create-deps'
+import { assertHostBotAgent } from './bots-agent-choices'
 
 async function offerHost(context: RpcContext, expected?: string) {
   const refusal = 'Only your owner accepts bot offers, in Orca.'
@@ -103,6 +104,7 @@ export const BOT_REMOTE_OFFER_METHODS = [
         throw new InvalidArgumentError('The bot details do not match the remote offer reservation.')
       }
       const { runtime } = context
+      await assertHostBotAgent(runtime, create.agent)
       return runtime.bots.offers.remote.create(
         reservation,
         (rollback) => {

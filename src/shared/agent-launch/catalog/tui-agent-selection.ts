@@ -36,6 +36,7 @@ export const TUI_AGENT_AUTO_PICK_ORDER = [
   'ante',
   'doubao',
   'dbcode',
+  'traex',
   'trae',
   'muse',
   'dsh',
