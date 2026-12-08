@@ -58,8 +58,8 @@ it('unknown keeps the draft and reply leased; acceptance removes only submitted 
     },
     optionsSurface: {
       getSnapshot: () => [],
-      setOption: async () => true,
-      invokeAction: async () => true,
+      setOption: async () => ({ snapshot: [] }),
+      invokeAction: async () => ({ snapshot: [] }),
       subscribe: () => () => {}
     },
     optionSnapshot: [],

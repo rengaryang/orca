@@ -105,6 +105,11 @@ it('admits only the resolved Bot RPC target with its dedicated capability, even 
   expect(admitted).toBe(0)
   const status = (capabilities: string[]): RuntimeStatus => ({
     runtimeId: 'fake-host',
+    rendererGraphEpoch: 1,
+    graphStatus: 'ready',
+    authoritativeWindowId: null,
+    liveTabCount: 1,
+    liveLeafCount: 1,
     appVersion: '1.4.297',
     protocolVersion: RUNTIME_PROTOCOL_VERSION,
     minCompatibleMobileVersion: MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION,
