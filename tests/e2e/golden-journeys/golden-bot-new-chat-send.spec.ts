@@ -16,6 +16,7 @@ import { waitForSessionReady } from '../desktop/renderer-probes/store'
 
 // oxlint-disable-next-line no-empty-pattern -- This journey owns its isolated hidden Electron launch.
 test('running Bot New chat & send preserves the source and sends text/image to separate tabs @golden', async ({}, testInfo) => {
+  // Two independent fake-provider launches plus image upload need time for hidden Electron startup.
   test.setTimeout(180_000)
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-bot-new-chat-'))
   const profile = path.join(root, 'profile')
@@ -129,7 +130,7 @@ test('running Bot New chat & send preserves the source and sends text/image to s
       return response.result.sessionId
     }, made.bot.id)
     await page.evaluate(async () => {
-      await window.__store?.getState().fetchFolderWorkspaces()
+      await window.__store?.getState().fetchFolderWorkspaces({ runtimeEnvironmentId: null })
     })
     await page.getByText('Seeded New Chat Bot', { exact: true }).first().click()
     const chat = page.locator('[data-native-chat-root="true"]').last()

@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { recomputeOn } from '@/lib/recompute-on'
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
-import { createStructuredAgentSessionOperationId } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import {
+  createStructuredAgentSessionOperationId,
+  structuredAgentSessionPayloadFingerprint
+} from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionSendBody } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY } from '../../../../../../shared/bots/bot-session-start-message'
 import type { Bot } from '../../../../../../shared/bot-types'
@@ -14,7 +17,6 @@ import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-c
 import { createBotNewChatSubmission } from './native-chat-bot-new-chat-submission'
 import { nativeChatStructuredPrompt } from './native-chat-structured-composer-dispatch'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
-import { structuredAgentSessionPayloadFingerprint } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionDraftScopeKey } from '../../drafts/native-chat-draft-scope'
 import {
   readNativeChatComposerDraft,
@@ -77,7 +79,7 @@ export function useNativeChatNewChatSend(args: {
     },
     () => revisions.get(key) ?? 0
   )
-  const operation = recomputeOn([revision], () => pending.get(key))
+  const operation = recomputeOn([key, revision], () => pending.get(key))
   const draftScope = structuredAgentSessionDraftScopeKey(sourceSessionId)
   const storedDraft = useSyncExternalStore(
     (listener) => subscribeToNativeChatComposerDraft(draftScope, listener),
