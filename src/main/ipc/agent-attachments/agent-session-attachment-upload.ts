@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines */
 // Main pumps client-local attachment bytes into the paired server store; the renderer receives only server paths.
 
 import { randomUUID } from 'node:crypto'
@@ -7,22 +6,14 @@ import { lstat } from '../../filesystem/asar-transparent-fs'
 import {
   AGENT_SESSION_ATTACHMENT_CHUNK_BYTES,
   AGENT_SESSION_ATTACHMENT_MAX_BYTES,
-  agentSessionAttachmentUploadDestination,
   agentSessionPastedImageName,
-  base64DecodedByteLength,
   type AgentSessionAttachmentClipboardTarget,
   type AgentSessionAttachmentPathUploadResult,
-  type AgentSessionAttachmentUploadCommitResult,
-  type AgentSessionAttachmentUploadStartResult,
-  type AgentSessionAttachmentUploadTarget
+  type AgentSessionAttachmentUploadCommitResult
 } from '../../../shared/agent-session/agent-session-attachments'
 import {
   AGENT_SESSION_ATTACHMENT_UPLOAD_FILE_CONCURRENCY,
-  AGENT_SESSION_ATTACHMENT_UPLOAD_PIPELINE_WINDOW,
-  attachmentUploadTimeoutMs,
-  createAttachmentBatchSlotGate,
-  createAttachmentChunkPipeline,
-  type AttachmentBatchSlotGate
+  createAttachmentBatchSlotGate
 } from '../../../shared/agent-session/agent-session-attachment-upload-pipeline'
 import { mapWithConcurrencyUntilFailure } from '../../../shared/concurrency/map-with-concurrency'
 import { resolveEnvironment } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
@@ -39,12 +30,16 @@ import {
   ATTACHMENT_STREAM_WINDOW_FRAMES
 } from '../../../shared/agent-session/agent-session-attachment-upload-stream'
 import {
-  streamAgentSessionAttachmentUpload,
-  type AttachmentUploadBody
-} from './agent-session-attachment-upload-stream-client'
-import type { BotSessionStartAttachmentOwner } from '../../../shared/bots/bot-session-start-message'
-
-const ATTACHMENT_CALL_TIMEOUT_MS = 30_000
+  ATTACHMENT_CALL_TIMEOUT_MS,
+  uploadAttachment,
+  type UploadContext,
+  type AttachmentUploadOptions,
+  type AgentSessionAttachmentCall
+} from './agent-session-attachment-transfer'
+export type {
+  AgentSessionAttachmentCall,
+  AgentSessionAttachmentCallOptions
+} from './agent-session-attachment-transfer'
 const STREAM_FRAMES = {
   byteLength: ATTACHMENT_STREAM_FRAME_BYTES,
   window: ATTACHMENT_STREAM_WINDOW_FRAMES
@@ -56,27 +51,6 @@ const isDirectory = (path: string): Promise<boolean> =>
     (s) => s.isDirectory(),
     () => false
   )
-
-type UploadContext = AgentSessionAttachmentUploadTarget & {
-  userDataPath: string
-  signal?: AbortSignal
-  onProgress?: (progress: { sourcePath: string; sentBytes: number; totalBytes: number }) => void
-}
-
-export type AgentSessionAttachmentCallOptions = {
-  abort?: boolean
-  timeoutMs?: number
-  signal?: AbortSignal
-  onDispatched?: () => void
-}
-
-/** One `agentSessionAttachment.*` call on the store's host; `abort` is the cleanup call, sent even
- *  after the transfer's signal fired. */
-export type AgentSessionAttachmentCall = (
-  method: string,
-  params: unknown,
-  options?: AgentSessionAttachmentCallOptions
-) => Promise<unknown>
 
 function environmentCall(context: UploadContext): AgentSessionAttachmentCall {
   return async (method, params, options) => {
@@ -101,95 +75,6 @@ function environmentCall(context: UploadContext): AgentSessionAttachmentCall {
       throw new Error(response.error.message || response.error.code)
     }
     return response.result
-  }
-}
-
-type AttachmentUploadOptions = {
-  signal?: AbortSignal
-  pipelinedChunks?: boolean
-  streamedUpload?: UploadContext
-  slotGate?: AttachmentBatchSlotGate
-  onProgress?: (sentBytes: number, totalBytes: number) => void
-  botMessageOwner?: BotSessionStartAttachmentOwner
-}
-
-/** Abort failed transfers so the server frees their slots and part files. */
-async function uploadAttachment(
-  call: AgentSessionAttachmentCall,
-  sessionId: string,
-  file: { name: string; byteLength: number },
-  writeBody: AttachmentUploadBody,
-  options?: AttachmentUploadOptions
-): Promise<AgentSessionAttachmentUploadCommitResult> {
-  const concurrentBatch = Boolean(options?.slotGate)
-  const windowSize = options?.pipelinedChunks ? AGENT_SESSION_ATTACHMENT_UPLOAD_PIPELINE_WINDOW : 1
-  const appendTimeoutMs = attachmentUploadTimeoutMs(ATTACHMENT_CALL_TIMEOUT_MS, {
-    windowSize,
-    concurrentBatch
-  })
-  const controlTimeoutMs = concurrentBatch ? appendTimeoutMs : ATTACHMENT_CALL_TIMEOUT_MS
-  const startUpload = async () =>
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: uploadStart's handler returns this shape.
-    (await call(
-      'agentSessionAttachment.uploadStart',
-      {
-        ...agentSessionAttachmentUploadDestination(sessionId),
-        ...(options?.botMessageOwner ? { botMessageOwner: options.botMessageOwner } : {}),
-        ...file
-      },
-      { timeoutMs: controlTimeoutMs }
-    )) as AgentSessionAttachmentUploadStartResult
-  const { uploadId } = await (options?.slotGate
-    ? options.slotGate.acquire(startUpload, options.signal)
-    : startUpload())
-  let ackedBytes = 0
-  options?.onProgress?.(0, file.byteLength)
-  const pipeline = options?.streamedUpload
-    ? undefined
-    : createAttachmentChunkPipeline(
-        async (contentBase64, offset, onDispatched, chunkSignal) => {
-          await call(
-            'agentSessionAttachment.uploadAppend',
-            { uploadId, offset, contentBase64 },
-            { timeoutMs: appendTimeoutMs, signal: chunkSignal, onDispatched }
-          )
-          ackedBytes = Math.min(
-            file.byteLength,
-            ackedBytes + base64DecodedByteLength(contentBase64)
-          )
-          options?.onProgress?.(ackedBytes, file.byteLength)
-        },
-        windowSize,
-        options?.signal
-      )
-  try {
-    if (options?.streamedUpload) {
-      await streamAgentSessionAttachmentUpload(
-        options.streamedUpload,
-        uploadId,
-        file.byteLength,
-        writeBody,
-        options.onProgress ? (written) => options.onProgress?.(written, file.byteLength) : undefined
-      )
-    } else if (pipeline) {
-      await writeBody(
-        (bytes, offset) => pipeline.push(bytes.toString('base64'), offset),
-        options?.signal
-      )
-      await pipeline.flush()
-    }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: uploadCommit's handler returns this shape.
-    return (await call(
-      'agentSessionAttachment.uploadCommit',
-      { uploadId },
-      { timeoutMs: controlTimeoutMs }
-    )) as AgentSessionAttachmentUploadCommitResult
-  } catch (error) {
-    pipeline?.cancel(error)
-    await call('agentSessionAttachment.uploadAbort', { uploadId }, { abort: true }).catch(() => {})
-    throw error
-  } finally {
-    options?.slotGate?.release()
   }
 }
 

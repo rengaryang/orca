@@ -1,4 +1,4 @@
-import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
+import { writeSerializedSecureFile } from '../../../shared/secure-storage/secure-file-serialized-write'
 import type { SharedBotHostEntry } from './shared-bot-host-store'
 
 export async function writeSharedBotHostDurably(
@@ -19,7 +19,7 @@ export async function writeSharedBotHostDurably(
     const before = state.entries()
     const entry = update(before.find((other) => other.shareId === shareId))
     const entries = [...before.filter((other) => other.shareId !== shareId), entry]
-    const published = await writeSecureFileAsync(path, state.contents(entries), {
+    const published = await writeSerializedSecureFile(path, state.contents(entries), {
       durable: true,
       shouldPublish: () => state.entries() === before && !state.unread()
     })
@@ -49,7 +49,7 @@ export function sharedBotHostsContents(
 
 export async function writeSharedBotHostsBestEffort(path: string, contents: string): Promise<void> {
   try {
-    await writeSecureFileAsync(path, contents)
+    await writeSerializedSecureFile(path, contents)
   } catch (error) {
     console.warn('[shared-agents] could not save shared agents', error)
   }
