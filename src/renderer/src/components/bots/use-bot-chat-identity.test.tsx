@@ -14,7 +14,10 @@ vi.mock('@/runtime/rpc/targets/runtime-client-target', () => ({
   getRuntimeTargetHostId: () => fixture.host
 }))
 vi.mock('@/lib/bot-catalog', () => ({ useBotsEnabled: () => true, useBots: () => [bot] }))
-vi.mock('@/store', () => ({ useAppStore: (select: (state: object) => unknown) => select({}) }))
+vi.mock('@/store', () => ({
+  useAppStore: (select: (state: { folderWorkspaces: never[] }) => unknown) =>
+    select({ folderWorkspaces: [] })
+}))
 vi.mock('../../store/folder-workspaces/folder-workspace-record-index', () => ({
   selectFolderWorkspaceOnHost: () => ({ id: fixture.folder })
 }))
