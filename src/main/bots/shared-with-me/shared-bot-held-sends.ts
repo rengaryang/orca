@@ -64,7 +64,7 @@ export class SharedBotHeldSends {
   private states = new Map<string, SharedBotHeldState>()
   private readonly uploads = new SharedBotHeldUploads()
   private readonly starts: SharedBotHeldSessionStarts
-  private readonly firstUploads = new SharedBotFirstMessageUploads()
+  private readonly firstUploads: SharedBotFirstMessageUploads
   // Cloud reads begun this run, and how many had begun when each message held this run was taken.
   private reads = 0
   private readonly heldAtRead = new Map<string, number>()
@@ -78,6 +78,7 @@ export class SharedBotHeldSends {
       changed: () => void
     }
   ) {
+    this.firstUploads = new SharedBotFirstMessageUploads(deps.store)
     this.starts = new SharedBotHeldSessionStarts({
       ...deps,
       content: (entry, start) =>
@@ -90,19 +91,7 @@ export class SharedBotHeldSends {
             path
           )
         ),
-      accepted: (entry, receipt, paths) => {
-        this.firstUploads.release(
-          entry.shareId,
-          {
-            botId: entry.botId,
-            clientMessageId: receipt.clientMessageId,
-            messageStart: {
-              sessionId: receipt.requestedSessionId,
-              clientOperationId: receipt.clientOperationId
-            }
-          },
-          paths
-        )
+      accepted: (_entry, receipt) => {
         this.states.set(receipt.clientMessageId, 'waiting')
         this.heldAtRead.set(receipt.clientMessageId, this.reads)
         deps.changed()
@@ -225,7 +214,7 @@ export class SharedBotHeldSends {
   ): Promise<RuntimeRpcResponse<unknown> | null> {
     if (method === 'bots.session.start' || method === 'bots.session.start.message.query') {
       if (
-        link !== 'live' &&
+        (link !== 'live' || this.starts.owns(entry, params)) &&
         typeof params === 'object' &&
         params !== null &&
         ('message' in params || 'messageStart' in params)
@@ -254,7 +243,7 @@ export class SharedBotHeldSends {
           }
         : null
     }
-    const firstUpload = this.firstUploads.call(
+    const firstUpload = await this.firstUploads.call(
       entry,
       link,
       method,

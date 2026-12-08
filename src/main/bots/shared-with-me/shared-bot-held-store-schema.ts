@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { BotSessionStartAttachmentOwnerSchema } from '../../../shared/bots/bot-session-start-message'
 
 const Text = lazyZodSchema(() => z.string().min(1))
 
@@ -28,3 +29,15 @@ export const SharedBotFirstMessageStart = lazyZodSchema(() =>
   })
 )
 export type SharedBotFirstMessageStart = z.infer<typeof SharedBotFirstMessageStart>
+
+export const SharedBotFirstMessageUpload = lazyZodSchema(() =>
+  z.looseObject({
+    uploadId: z.string().uuid(),
+    owner: BotSessionStartAttachmentOwnerSchema,
+    name: Text,
+    byteLength: z.number().int().nonnegative(),
+    contentBase64: z.string(),
+    path: Text.optional()
+  })
+)
+export type SharedBotFirstMessageUpload = z.infer<typeof SharedBotFirstMessageUpload>

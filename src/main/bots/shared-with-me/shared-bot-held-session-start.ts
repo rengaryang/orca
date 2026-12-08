@@ -47,6 +47,20 @@ export class SharedBotHeldSessionStarts {
     }
   ) {}
 
+  owns(entry: SharedBotHostEntry, params: unknown): boolean {
+    if (typeof params !== 'object' || params === null || !('message' in params)) {
+      return false
+    }
+    const message = BotSessionStartMessage.safeParse(params.message)
+    return (
+      message.success &&
+      (this.deps.store
+        .get(entry.shareId)
+        ?.firstMessageStarts?.some((row) => row.clientMessageId === message.data.clientMessageId) ??
+        false)
+    )
+  }
+
   async start(
     entry: SharedBotHostEntry,
     params: unknown,
@@ -62,6 +76,9 @@ export class SharedBotHeldSessionStarts {
       messageOutcome: 'refused',
       reason
     })
+    if (raw.botId !== entry.botId) {
+      return refused('First-message bot does not match this share')
+    }
     if (!identity.success || !message.success) {
       return refused('Invalid first-message start')
     }
@@ -212,7 +229,14 @@ export class SharedBotHeldSessionStarts {
                 held: [
                   ...current.held.filter((row) => row.clientMessageId !== receipt.clientMessageId),
                   receipt.held!
-                ]
+                ],
+                firstMessageUploads: (current.firstMessageUploads ?? []).filter(
+                  (upload) =>
+                    upload.owner.clientMessageId !== receipt.clientMessageId ||
+                    upload.owner.botId !== current.botId ||
+                    upload.owner.messageStart.sessionId !== receipt.requestedSessionId ||
+                    upload.owner.messageStart.clientOperationId !== receipt.clientOperationId
+                )
               }
             : {})
         }

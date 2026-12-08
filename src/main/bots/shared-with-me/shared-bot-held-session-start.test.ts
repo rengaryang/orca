@@ -266,6 +266,43 @@ describe('durable offline first-message custody', () => {
     expect(env.sealed).toEqual([])
   })
 
+  it.each([undefined, 'forged-bot'])(
+    'rejects bot identity %s for starts and receipt queries',
+    async (botId) => {
+      const env = await setup()
+      expect((await env.call({ ...request(), botId })).messageOutcome).toBe('refused')
+      expect(env.sealed).toEqual([])
+      await env.call(request())
+      const query = await env.held.answerHere(
+        env.entry,
+        'offline',
+        'bots.session.start.message.query',
+        { ...request(), botId }
+      )
+      expect(query?.ok && result.parse(query.result).messageOutcome).toBe('refused')
+      expect(env.sealed).toHaveLength(1)
+    }
+  )
+
+  it('returns the durable receipt after the host link becomes live for start and query', async () => {
+    const env = await setup()
+    const accepted = await env.call(request())
+    for (const method of ['bots.session.start', 'bots.session.start.message.query']) {
+      const answer = await callHoldingHost(
+        env.held,
+        env.store.get('share-1')!,
+        'live',
+        method,
+        request(),
+        async () => {
+          throw new Error('must not create another host chat')
+        }
+      )
+      expect(answer.ok && result.parse(answer.result)).toEqual(accepted)
+    }
+    expect(env.sealed).toHaveLength(1)
+  })
+
   it('routes production service text and receipt views while ordinary holds remain off', async () => {
     const env = await setup()
     const service = new SharedBotHosts({
