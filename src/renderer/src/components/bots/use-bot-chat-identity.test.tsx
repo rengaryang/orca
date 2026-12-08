@@ -4,8 +4,8 @@ import { expect, it, vi } from 'vitest'
 import { makeTestBot } from '../../../../shared/bots/bot.test-fixture'
 import { useBotChatIdentity } from './use-bot-chat-identity'
 
-const fixture = vi.hoisted(() => ({
-  chats: [] as { chatId: string }[],
+const fixture = vi.hoisted((): { chats: { chatId: string }[]; host: string; folder: string } => ({
+  chats: [],
   host: 'local',
   folder: 'folder-one'
 }))
