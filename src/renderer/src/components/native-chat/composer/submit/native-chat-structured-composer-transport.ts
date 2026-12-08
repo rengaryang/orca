@@ -19,9 +19,39 @@ import type {
 import type { StructuredAgentContextUsage } from '../../../../../../shared/agent-session/conversation-context/structured-agent-session-context-usage'
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
+import type { StructuredAgentSessionAttachment } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import type { NativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-storage'
+import type { BotSessionStartAttachmentOwner } from '../../../../../../shared/bots/bot-session-start-message'
 
 export type NativeChatStructuredComposerTransport = {
   capturePresentation: CaptureStructuredAgentSessionPresentation
+  newChat?: {
+    capability: 'supported' | 'unsupported' | 'unknown'
+    pending: boolean
+    unknown: boolean
+    reason?: string
+    replay?: () => void
+    retry: () => void
+    send: (
+      text: string,
+      attachments: readonly NativeChatComposerImageAttachment[],
+      request: StructuredAgentSessionSendRequest,
+      custody: {
+        consume: () => void
+        submittedDraft?: NativeChatComposerDraft
+        release: () => void
+        prepare?: (
+          input: { text: string; attachments: readonly StructuredAgentSessionAttachment[] },
+          owner: {
+            sessionId: string
+            runtimeEnvironmentId: string | null
+            worktreeId?: string
+            botMessageOwner?: BotSessionStartAttachmentOwner
+          }
+        ) => Promise<{ text: string; attachments?: readonly StructuredAgentSessionAttachment[] }>
+      }
+    ) => Promise<boolean>
+  }
   conversationCommands?: readonly AgentSessionConversationCommand[]
   compactInstructions?: boolean
   send: (

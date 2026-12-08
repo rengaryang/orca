@@ -6,6 +6,7 @@ import { nativeChatTextAttachmentParts } from '../../../../../shared/native-chat
 import { describeDropSkipReason } from '@/lib/files/drop/drop-skip-reason-copy'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import type { NativeChatRuntimeSessionAttachmentOwner } from '../attachments/uploads/native-chat-attachment-owner'
+import type { BotSessionStartAttachmentOwner } from '../../../../../shared/bots/bot-session-start-message'
 import { runWithUploadSlot } from './native-chat-staged-upload-queue'
 
 type Owner = NativeChatRuntimeSessionAttachmentOwner
@@ -198,7 +199,11 @@ export async function prepareStagedInputUploads<
   current: () => StagedUploadStore,
   input: T,
   paths: readonly string[],
-  session: { sessionId: string; runtimeEnvironmentId: string }
+  session: {
+    sessionId: string
+    runtimeEnvironmentId: string
+    botMessageOwner?: BotSessionStartAttachmentOwner
+  }
 ): Promise<T> {
   const { resolveNativeChatRuntimeSessionAttachmentOwner } =
     await import('../attachments/uploads/native-chat-attachment-owner')

@@ -26,6 +26,7 @@ import {
   resolveAgentStagingWorktreePath,
   type AgentFileStagingTarget
 } from '../../../../runtime/files/imports/agent-file-staging'
+import type { BotSessionStartAttachmentOwner } from '../../../../../../shared/bots/bot-session-start-message'
 
 /** The paired host validates every stored attachment path when admitting a structured send. */
 export type NativeChatRuntimeSessionAttachmentOwner = {
@@ -33,6 +34,7 @@ export type NativeChatRuntimeSessionAttachmentOwner = {
   environmentId: string
   pairingRevision: number
   sessionId: string
+  botMessageOwner?: BotSessionStartAttachmentOwner
 }
 
 export type NativeChatAttachmentOwner =
@@ -182,6 +184,7 @@ export type NativeChatStructuredAttachmentSession = {
 export function resolveNativeChatRuntimeSessionAttachmentOwner(session: {
   sessionId: string
   runtimeEnvironmentId: string
+  botMessageOwner?: BotSessionStartAttachmentOwner
 }): NativeChatAttachmentOwner {
   const pairingRevision = getRuntimeEnvironmentRevision(session.runtimeEnvironmentId)
   if (pairingRevision === undefined) {
@@ -191,7 +194,8 @@ export function resolveNativeChatRuntimeSessionAttachmentOwner(session: {
     kind: 'runtime-session',
     environmentId: session.runtimeEnvironmentId,
     pairingRevision,
-    sessionId: session.sessionId
+    sessionId: session.sessionId,
+    ...(session.botMessageOwner ? { botMessageOwner: session.botMessageOwner } : {})
   }
 }
 

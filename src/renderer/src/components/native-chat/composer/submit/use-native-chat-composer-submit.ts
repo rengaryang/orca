@@ -210,6 +210,17 @@ export function useNativeChatComposerSubmit(args: {
 
   const send = useCallback(
     (intent?: NativeChatComposerSendIntent) => {
+      if (intent?.newChat) {
+        if (
+          !disabled &&
+          !held &&
+          !nativeChatImagesHoldSend(imageAttachments) &&
+          (draft.trim() !== '' || imageAttachments.length > 0)
+        ) {
+          void sendStructured(draft, imageAttachments, intent)
+        }
+        return
+      }
       // Before goal mode too: a navigation command must never become an objective.
       if (orcaCommands?.consume(draft)) {
         return

@@ -29,6 +29,7 @@ function uploadTargetFromStatus(
   return {
     environmentId: owner.environmentId,
     sessionId: owner.sessionId,
+    ...(owner.botMessageOwner ? { botMessageOwner: owner.botMessageOwner } : {}),
     expectedEnvironmentPairingRevision: owner.pairingRevision,
     expectedEnvironmentRuntimeId: status.runtimeId,
     ...(pipelinedChunks ? { pipelinedChunks: true } : {}),

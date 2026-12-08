@@ -23,6 +23,8 @@ import type { Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStore } from '@/store'
 import { nativeChatShowsPromptSuggestions } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import type { Bot } from '../../../../../../shared/bot-types'
+import { useNativeChatNewChatSend } from './use-native-chat-new-chat-send'
 
 function nativeChatSessionAttachmentNotReadyNotice(
   agent: AgentType,
@@ -85,6 +87,7 @@ export function nativeChatForkCommand(
 }
 
 export function useNativeChatStructuredComposerTransport(args: {
+  bot?: Bot | null
   props: Pick<
     NativeChatStructuredViewProps,
     'agent' | 'sessionId' | 'tabId' | 'target' | 'isVisible'
@@ -115,6 +118,13 @@ export function useNativeChatStructuredComposerTransport(args: {
   const { revealLatest: onSubmitted, captureRevealLatest: captureAdmittedReveal } = args.reveal
   const { transportEnabled } = args
   const sendBlockedReason = args.sendBlockedReason ?? null
+  const newChat = useNativeChatNewChatSend({
+    bot: args.bot ?? null,
+    workspaceId: worktreeId,
+    sourceSessionId: props.sessionId,
+    working: controller.isWorking,
+    onError
+  })
   const hostAgent = useHostStructuredAgent(props.target, props.agent)
   const acceptsImages = structuredAgentAcceptsImages(
     hostAgent,
@@ -151,6 +161,7 @@ export function useNativeChatStructuredComposerTransport(args: {
             : Promise.resolve('refused')
       : null
     return {
+      newChat,
       accountUsage:
         controller.accountUsage === true
           ? {
@@ -221,7 +232,7 @@ export function useNativeChatStructuredComposerTransport(args: {
             }
           }
         : {}),
-      sendOut: controller.sendOut,
+      sendOut: controller.sendOut || newChat?.pending,
       sendFollowUp: controller.sendFollowUp,
       steerInterrupts: controller.queuedMessages.steerInterrupts === true,
       ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),
@@ -255,6 +266,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     }
   }, [
     acceptsImages,
+    newChat,
     controller,
     managesMcp,
     mcpTray,

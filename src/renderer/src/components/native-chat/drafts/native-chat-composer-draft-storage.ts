@@ -9,6 +9,10 @@ import { createIndexedDbNativeChatComposerDraftStorage } from './native-chat-com
 import type { StructuredAgentSessionTargetSelection } from '../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { isStructuredAgentId } from '../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import {
+  parseNativeChatPendingNewChatSend,
+  type NativeChatPendingNewChatSend
+} from './native-chat-pending-new-chat-send'
 
 export type NativeChatComposerDraftImage = {
   id: string
@@ -31,6 +35,7 @@ export type NativeChatComposerDraft = {
   readonly document?: JSONContent
   readonly images: readonly NativeChatComposerDraftImage[]
   readonly targetSelection?: NativeChatComposerTargetSelection
+  readonly pendingNewChatSend?: NativeChatPendingNewChatSend
 }
 
 /** The workspace whose chat the draft was written in; its removal deletes the draft. */
@@ -204,6 +209,13 @@ export function parseStoredNativeChatComposerDraft(
   const targetSelection = isAgentSessionProviderSwitchReleased()
     ? parseTargetSelection(value.targetSelection)
     : undefined
+  const pendingNewChatSend =
+    value.pendingNewChatSend === undefined
+      ? undefined
+      : parseNativeChatPendingNewChatSend(value.pendingNewChatSend)
+  if (pendingNewChatSend === null) {
+    return null
+  }
   return {
     text,
     ...(pastedTextFiles ? { pastedTextFiles } : {}),
@@ -211,7 +223,8 @@ export function parseStoredNativeChatComposerDraft(
     images: images.flatMap((image) => parseImage(image) ?? []),
     savedAt,
     ...(owner ? { owner } : {}),
-    ...(targetSelection ? { targetSelection } : {})
+    ...(targetSelection ? { targetSelection } : {}),
+    ...(pendingNewChatSend ? { pendingNewChatSend } : {})
   }
 }
 
@@ -243,6 +256,7 @@ export type NativeChatComposerDraftChange = {
   images?: readonly NativeChatComposerDraftImage[]
   /** Present, even as undefined, to replace the picked agent. */
   targetSelection?: NativeChatComposerTargetSelection
+  pendingNewChatSend?: NativeChatPendingNewChatSend
   /** Text shown but never saved while the draft still holds exactly it. */
   unsavedText?: string
   /** A new draft's owner when its chat may no longer be open to name it: the one it was begun in. */

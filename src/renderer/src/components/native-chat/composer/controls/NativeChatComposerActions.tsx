@@ -28,6 +28,11 @@ import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRi
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
+import type { NativeChatStructuredComposerTransport } from '../submit/native-chat-structured-composer-transport'
+import {
+  NativeChatNewChatSendButton,
+  NativeChatNewChatSendNotice
+} from './NativeChatNewChatSendControl'
 
 export type NativeChatComposerActionsProps = {
   editSession?: { cancel: () => void; saveBlockedReason?: string }
@@ -56,6 +61,9 @@ export type NativeChatComposerActionsProps = {
   onDictationHoldStart: () => void
   onDictationHoldEnd: () => void
   onSend: () => void
+  newChat?: NativeChatStructuredComposerTransport['newChat']
+  newChatDisabled?: boolean
+  onNewChatSend?: () => void
   /** Cmd/Ctrl is held: Send names, and a click runs, what Cmd/Ctrl+Enter would do. */
   steerPreview?: NativeChatSteerChordPreview | null
   /** Sending into the running turn cancels it first: mid-turn steer previews read Interrupt & send. */
@@ -98,6 +106,9 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   onDictationHoldStart,
   onDictationHoldEnd,
   onSend,
+  newChat,
+  newChatDisabled,
+  onNewChatSend,
   steerPreview = null,
   steerInterrupts = false,
   onSteerPreview,
@@ -273,6 +284,21 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
+    ...(newChat && (newChat.capability === 'supported' || newChat.pending)
+      ? [
+          {
+            id: 'new-chat-send',
+            priority: 6,
+            content: (
+              <NativeChatNewChatSendButton
+                control={newChat}
+                disabled={newChatDisabled}
+                onSend={onNewChatSend}
+              />
+            )
+          }
+        ]
+      : []),
     {
       id: 'model',
       content: (
@@ -354,6 +380,14 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       }
     />
   )
+  if (newChat?.unknown || (newChat && newChat.capability !== 'supported')) {
+    return (
+      <>
+        <NativeChatNewChatSendNotice control={newChat} />
+        {toolbar}
+      </>
+    )
+  }
   if (!saveReason) {
     return toolbar
   }

@@ -88,6 +88,7 @@ async function uploadWebAgentSessionAttachment(
       'agentSessionAttachment.uploadStart',
       {
         ...agentSessionAttachmentUploadDestination(target.sessionId),
+        ...(target.botMessageOwner ? { botMessageOwner: target.botMessageOwner } : {}),
         name: file.name,
         byteLength: file.byteLength
       },

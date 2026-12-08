@@ -16,6 +16,7 @@ import {
   resolveRestoredRemoteClientFiles,
   restoredDraftPaths
 } from './native-chat-staged-upload-queue'
+import type { NativeChatStagedSession as StagedSession } from '../composer/submit/native-chat-staged-session'
 
 export { noteRestoredNativeChatDraft } from './native-chat-staged-upload-queue'
 export const hasRestoredNativeChatDraftPaths = (scope: string): boolean =>
@@ -278,7 +279,7 @@ export function captureNativeChatStagedInput(scope: string, input?: NativeChatSt
     },
     prepare: async <T extends NativeChatStagedInput>(
       input: T,
-      session: { sessionId: string; runtimeEnvironmentId: string | null; worktreeId?: string }
+      session: StagedSession
     ): Promise<T> => {
       if (!session.runtimeEnvironmentId) {
         return input
@@ -309,6 +310,7 @@ export function captureNativeChatStagedInput(scope: string, input?: NativeChatSt
       const captured = files
       return prepareStagedInputUploads(() => currentFiles(captured), input, [...combined], {
         sessionId: session.sessionId,
+        ...(session.botMessageOwner ? { botMessageOwner: session.botMessageOwner } : {}),
         runtimeEnvironmentId: session.runtimeEnvironmentId
       })
     }

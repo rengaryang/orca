@@ -17,6 +17,12 @@ import {
 } from '../../../../shared/bots/workspace-agent-resolution'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { BotSessionStartParams } from '../../../../shared/rpc-contract/bots-params'
+import {
+  BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY,
+  type BotSessionStartMessageOutcome,
+  type BotSessionStartMessageParams
+} from '../../../../shared/bots/bot-session-start-message'
+import { structuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-support'
 
 export const TEAMMATE_WORKSPACE_ACTION_UNAVAILABLE = 'teammate_workspace_action_unavailable'
 
@@ -96,6 +102,63 @@ export async function startWorkspaceAgentSession(
     { ...params, botId: resolved.agent.id }
   )
   return sessionId
+}
+
+export async function startWorkspaceAgentSessionWithMessage(
+  resolved: ResolvedWorkspaceAction,
+  params: BotSessionStartMessageParams
+): Promise<BotSessionStartMessageOutcome> {
+  const target = requireTarget(resolved)
+  const support = await structuredAgentSessionHostCapabilityState(
+    target,
+    BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY
+  )
+  if (support !== 'supported') {
+    return {
+      sessionId: params.messageStart.sessionId,
+      messageOutcome: 'refused',
+      reason:
+        support === 'unknown'
+          ? 'Bot host support is not verified. Your draft was not sent.'
+          : 'This Bot host does not support New chat & send. Update the host first.'
+    }
+  }
+  return callRuntimeRpc<BotSessionStartMessageOutcome>(target, 'bots.session.start', {
+    ...params,
+    botId: resolved.agent.id
+  })
+}
+
+export async function queryWorkspaceAgentSessionMessage(
+  resolved: ResolvedWorkspaceAction,
+  params: BotSessionStartMessageParams
+): Promise<BotSessionStartMessageOutcome> {
+  if (
+    !resolved.target ||
+    (await structuredAgentSessionHostCapabilityState(
+      resolved.target,
+      BOTS_SESSION_START_MESSAGE_RUNTIME_CAPABILITY
+    )) !== 'supported'
+  ) {
+    return {
+      sessionId: params.messageStart.sessionId,
+      messageOutcome: 'unknown',
+      reason: 'Bot host support is not verified. The submission remains pending.'
+    }
+  }
+  try {
+    return await callRuntimeRpc<BotSessionStartMessageOutcome>(
+      resolved.target,
+      'bots.session.start.message.query',
+      { ...params, botId: resolved.agent.id }
+    )
+  } catch {
+    return {
+      sessionId: params.messageStart.sessionId,
+      messageOutcome: 'unknown',
+      reason: 'The host could not confirm admission. The submission remains pending.'
+    }
+  }
 }
 
 /** Opens a Home chat row from the Chats panel in `workspaceId`, never switching away from a teammate view. */
