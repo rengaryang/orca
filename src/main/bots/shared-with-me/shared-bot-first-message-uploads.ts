@@ -51,6 +51,18 @@ export class SharedBotFirstMessageUploads {
     if (!this.routes(entry.shareId, method, params)) {
       return null
     }
+    if (link === 'live' && method === 'agentSessionAttachment.uploadStart') {
+      const start = AttachmentUploadStartParams.parse(params)
+      const owner = 'sessionId' in start ? start.botMessageOwner : undefined
+      if (
+        !owner ||
+        !this.store
+          .get(entry.shareId)
+          ?.firstMessageUploads?.some((row) => this.key(row.owner) === this.key(owner))
+      ) {
+        return null
+      }
+    }
     let result: unknown = {}
     try {
       await this.store.updateDurably(entry.shareId, (current) => {
@@ -66,9 +78,6 @@ export class SharedBotFirstMessageUploads {
           if (start.botMessageOwner.botId !== current.botId) {
             throw new Error('Upload bot does not match share')
           }
-          if (link === 'live' || !sharedBotHostKey(current) || !cloudAvailable) {
-            throw new Error('Offline custody unavailable')
-          }
           if (start.byteLength > Math.floor((MAX_HELD_MESSAGE_CHARS * 3) / 4)) {
             throw new Error('Attachment too large to hold')
           }
@@ -76,6 +85,9 @@ export class SharedBotFirstMessageUploads {
             (row) => this.key(row.owner) === this.key(start.botMessageOwner!)
           )
           const existing = same.find((row) => row.name === start.name)
+          if (!existing && (link === 'live' || !sharedBotHostKey(current) || !cloudAvailable)) {
+            throw new Error('Offline custody unavailable')
+          }
           if (existing && existing.byteLength !== start.byteLength) {
             throw new Error('Upload payload conflict')
           }
